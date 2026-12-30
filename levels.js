@@ -89,4 +89,30 @@ function level3() {
   s = b.flat(9, 16); b.e('heart', s + 5, 15.2).d('candle', s + 2, 16).d('candle', s + 7, 16);
   s = b.flat(32, 17); b.arena = s; b.e('boss', s + 24, 17).d('lamp', s + 2, 17).d('lamp', s + 29, 17).d('lamp', s + 15, 17); b.plat(s + 6, 13, 4).plat(s + 22, 13, 4).block(s + 31, 0, 1, 22); return b;
 }
-const LEVELS = [level1, level2, level3];
+function levelSwamp() {
+  const b = new Build('SPOOKY SYRUP SWAMP', 'DO NOT FALL IN. STICKY!', 'swamp', 'swamp'); let s; b.syrup = 312;
+  s = b.flat(13, 17); b.w(s + 6, 15, 5).d('grave', s + 2, 17).d('pump', s + 4, 17).d('grave', s + 11, 17);
+  s = b.gap(3); b.arc(s, 14, 3);
+  s = b.flat(9, 16); b.e('skel', s + 5, 16, { c: 1 }).w(s + 2, 14, 5).d('pump', s + 7, 16);
+  s = b.flat(14, 17); b.e('geyser', s + 5, 17, { off: 0 }).e('geyser', s + 10, 17, { off: 60 }).w(s + 1, 16, 3).w(s + 7, 16, 2).d('grave', s + 12, 17);
+  s = b.gap(13); b.e('crumb', s + 2, 16).e('crumb', s + 6, 15).e('crumb', s + 10, 14).w(s + 1, 14, 3).w(s + 5, 13, 3).w(s + 9, 12, 3);
+  s = b.flat(10, 15); b.e('iron', s + 6, 15).d('pump', s + 1, 15).d('grave', s + 8, 15);
+  s = b.gap(3); b.arc(s, 12, 3);
+  s = b.flat(8, 13); b.e('thrower', s + 6, 13).plat(s + 2, 10, 3).e('gold', s + 3, 8.6).d('candle', s + 1, 13);
+  s = b.gap(4); b.arc(s, 13, 4);
+  s = b.flat(12, 16); b.e('bounce', s + 3, 16).plat(s + 5, 9, 5).w(s + 5, 8, 2).e('gold', s + 7.5, 7.6).w(s + 9, 8, 1).e('iron', s + 8, 16).e('heart', s + 10, 15.2);
+  s = b.gap(9); b.e('rope', s + 4, 9, { len: 84 }).w(s + 3, 15.5, 3);
+  s = b.flat(20, 17); b.e('rooney', s + 3, 17).e('geyser', s + 9, 17, { off: 30 }).w(s + 5, 16, 3).w(s + 11, 15, 5).d('pump', s + 1, 17).d('grave', s + 13, 17).d('candle', s + 16, 17);
+  s = b.gap(36); b.e('raft', s + 2, 19, { xe: (s + 36) * 16 - 40 }).w(s + 5, 17, 4).e('bat', s + 11, 16).w(s + 13, 16, 4).e('gold', s + 18, 15).e('bat', s + 22, 15.5).w(s + 23, 17, 4).e('ghost', s + 28, 14).arc(s + 29, 17, 5);
+  s = b.flat(10, 17); b.e('cactus', s + 6, 17).arc(s + 4, 15, 5).d('grave', s + 2, 17).d('pump', s + 9, 17);
+  s = b.gap(3); b.arc(s, 14, 3);
+  s = b.flat(12, 15); b.e('skel', s + 4, 15, { c: 2 }).e('iron', s + 9, 15).w(s + 2, 14, 4).d('grave', s + 7, 15);
+  s = b.gap(17); b.e('crumb', s + 2, 14).e('crumb', s + 6, 13).e('crumb', s + 10, 14).e('crumb', s + 14, 14).e('bat', s + 8, 9).w(s + 1, 12, 3).w(s + 5, 11, 3).w(s + 9, 12, 3).w(s + 13, 12, 3);
+  s = b.flat(17, 16); b.e('geyser', s + 5, 16, { off: 0 }).e('geyser', s + 9, 16, { off: 60 }).e('geyser', s + 13, 16, { off: 120 }).w(s + 6, 15, 2).w(s + 10, 15, 2).e('syrup', s + 15, 14.6).d('pump', s + 2, 16);
+  s = b.gap(6); b.e('lift', s + 2.5, 15, { ax: 26, ay: 0, sp: .02 }).arc(s, 12, 6);
+  s = b.flat(12, 14); b.e('skel', s + 5, 14, { c: 0 }).e('thrower', s + 10, 14).w(s + 2, 13, 6).d('candle', s + 1, 14);
+  s = b.gap(3); b.arc(s, 13, 3);
+  s = b.flat(10, 16); b.e('ghost', s + 7, 12).e('heart', s + 4, 15.2).d('grave', s + 2, 16).d('grave', s + 8, 16);
+  s = b.flat(20, 17); b.e('iron', s + 6, 17).w(s + 3, 15, 7).e('gate', s + 15, 17).d('pump', s + 11, 17).d('pump', s + 18, 17); return b;
+}
+const LEVELS = [level1, level2, levelSwamp, level3];

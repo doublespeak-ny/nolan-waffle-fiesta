@@ -12,5 +12,5 @@ An original 16-bit-style birthday platformer. Plain HTML/JS with no build step a
 
 - `art.js`: pixel art, drawn in code
 - `audio.js`: original music and sound effects, synthesised live
-- `levels.js`: the three stages
+- `levels.js`: the four stages
 - `game.js`: engine, story text (`INTRO`, `MID`, `BOSSIN`, `OUTRO`) and ending
