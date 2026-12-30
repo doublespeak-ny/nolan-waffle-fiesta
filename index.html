@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nolan and the Night of a Thousand Waffles</title>
+<meta name="description" content="A 16-bit birthday adventure with guitars, skeletons and a lot of waffles.">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#10061c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧇</text></svg>">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#10061c;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;position:fixed;inset:0;font-family:system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+body.port.playing{align-items:flex-start}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
+.sys{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px;z-index:3}
+.sys button{width:38px;height:38px;border-radius:10px;border:2px solid #f7b52c88;background:#28103caa;color:#fff;font-size:17px;padding:0}
+#pause{display:none}.playing #pause{display:block}
+.pad{display:none;position:fixed;z-index:2;border-radius:50%;border:3px solid #ffe07099;background:#28103c88;color:#fff;align-items:center;justify-content:center;flex-direction:column;font-weight:800;line-height:1;pointer-events:none;--s:clamp(56px,17vmin,84px);width:var(--s);height:var(--s);font-size:calc(var(--s)*.38)}
+.pad small{font-size:10px;letter-spacing:.06em;margin-top:3px}
+.touch.playing .pad{display:flex}.pad.on{background:#e8408ccc;transform:scale(.94)}
+#b-l{left:calc(14px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom))}
+#b-r{left:calc(26px + var(--s) + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom))}
+#b-jump{right:calc(14px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));border-color:#6cf0e0}
+#b-note{right:calc(26px + var(--s) + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));border-color:#ff94b8}
+#b-toss{right:calc(20px + var(--s)*.62 + env(safe-area-inset-right));bottom:calc(28px + var(--s) + env(safe-area-inset-bottom))}
+.port .pad{--s:clamp(60px,19vw,88px)}
+.port #b-l,.port #b-r,.port #b-jump{bottom:calc(10vh + env(safe-area-inset-bottom))}.port #b-note{bottom:calc(8vh + env(safe-area-inset-bottom))}.port #b-toss{bottom:calc(9vh + 10px + var(--s) + env(safe-area-inset-bottom))}
+</style></head><body>
+<canvas id="c" aria-label="Nolan and the Night of a Thousand Waffles, a platform game"></canvas>
+<div class="sys"><button id="pause" aria-label="Pause">⏸</button><button id="mute" aria-label="Sound">🔊</button></div>
+<div class="pad" id="b-l">◀</div><div class="pad" id="b-r">▶</div><div class="pad" id="b-note">♪<small>MUSIC</small></div><div class="pad" id="b-toss">🧇<small>TOSS</small></div><div class="pad" id="b-jump">▲<small>JUMP</small></div>
+<script src="art.js"></script><script src="audio.js"></script><script src="levels.js"></script><script src="game.js"></script>
+</body></html>
