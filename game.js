@@ -17,7 +17,7 @@ addEventListener('resize', resize);
 const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump', KeyX: 'note', KeyJ: 'note', KeyC: 'toss', KeyK: 'toss' };
 const press = k => { if (k in hit && !inp[k]) hit[k] = 7; inp[k] = 1; };
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey) return; Snd.init(); const k = KEY[e.code]; if (k || e.code === 'Enter') e.preventDefault(); if (e.repeat) return;
+  if (e.metaKey || e.ctrlKey) return; Snd.init(); if (e.shiftKey && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); if (!e.repeat) warp(+e.code[5]); return; } const k = KEY[e.code]; if (k || e.code === 'Enter') e.preventDefault(); if (e.repeat) return;
   if (k) press(k); if (e.code === 'Enter' || e.code === 'Space') hit.ok = 2; if (e.code === 'KeyM') mute(); if (e.code === 'KeyP' || e.code === 'Escape') pause();
 });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) inp[k] = 0; });
@@ -57,6 +57,11 @@ function startLevel(n) {
   L.ents.forEach((e, i) => { Object.assign(e, { x0: e.x, y0: e.y, i, f: -1, ph: hash(i, n) * 6.28, cd: 60, dx: 0, dy: 0, n: 0, vx: 0, vy: 0, hp: e.t === 'ghost' || e.t === 'iron' ? 2 : 1 }); if (e.t === 'boss') { boss = e; Object.assign(e, { hp: 12, max: 12, st: 'wait', n: 0, vx: 0, vy: 0, inv: 0 }); } });
   P = { x: 40, y: 17 * TS - (n === 1 ? TS : 0), vx: 0, vy: 0, w: 5, h: 26, f: 1, hp: 4, inv: 0, coy: 0, cd: 0, boost: 0, an: 0, act: 0, actT: 0, rope: null, cart: 0, roo: 0, hist: [], g: 1 };
   P.safe = { x: P.x, y: P.y }; P.cp = { x: P.x, y: P.y, cart: 0 }; cam.x = 0; cam.y = L.H * TS - VH; setState('play'); Snd.play(L.song);
+}
+// Testing shortcut: Shift+1-4 = stage, Shift+5 = boss, Shift+6 = ending. Skipped runs never save a best score.
+function warp(n) {
+  if (paused) { paused = false; Snd.sleep(false); } fade = 0; fadeCb = null; freeze = 0; for (const k in hit) hit[k] = 0; newRun(); run.test = 1; run.waffles = n > 4 ? 20 : 0; if (n === 6) return ending();
+  startLevel(Math.min(n, 4) - 1); if (n === 5) { P.x = L.arena * TS + 24; P.y = 17 * TS; P.safe = { x: P.x, y: P.y }; P.cp = { x: P.x, y: P.y, cart: 0 }; P.roo = 1; cam.x = clamp(P.x - VW / 2, 0, L.px - VW); }
 }
 const score = () => run.waffles * 10 + run.gold * 500 + run.foes * 50;
 
@@ -188,7 +193,7 @@ function step() {
   else if (state === 'end') { endT++; ptick(); if (endT % 34 === 0) { const x = rnd(20, VW - 20), y = rnd(16, VH * .5), c = [A.petal, ['#6cf0e0', '#fff', '#1fa39c'], ['#ff94b8', '#fff', '#e8408c'], ['#a860c0', '#ffe070']][endT / 34 & 3]; petals(x, y, 34, 2.8, c); } if (ok && endT > 150) go(title); }
   for (const k in hit) if (hit[k]) hit[k]--;
 }
-function ending() { setState('end'); endT = 0; parts = []; Snd.play('party'); run.score = score(); run.best = run.score > best; if (run.best) { best = run.score; try { localStorage.setItem('nolan-best', best); } catch (e) { } } }
+function ending() { setState('end'); endT = 0; parts = []; Snd.play('party'); run.score = score(); run.best = !run.test && run.score > best; if (run.best) { best = run.score; try { localStorage.setItem('nolan-best', best); } catch (e) { } } }
 function camera() {
   const look = P.cart ? VW * .22 : P.f * 22; cam.lx = (cam.lx || 0) + (look - (cam.lx || 0)) * .04; let tx = P.x - VW / 2 + cam.lx; const min = L.lock ? Math.max(0, Math.min(L.arena * TS, L.px - TS - VW)) : 0;
   cam.x += (clamp(tx, min, Math.max(min, L.px - VW)) - cam.x) * .16; const ty = clamp(P.y - VH * (VH > 240 ? .62 : .6), 0, L.H * TS - VH); cam.y += (ty - cam.y) * (P.vy > 4 ? .2 : .08); if (cam.shake) cam.shake--;
