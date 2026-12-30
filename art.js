@@ -83,32 +83,37 @@ function guitar(p, x, y, dx, dy, s = 1, gold) {
   p.ball(x + dx * 14 * s, y + dy * 14 * s, 1.8, 1.8, b);
   p.ball(x - dx * 3 * s, y - dy * 3 * s, 5 * s, 4.6 * s, b); p.ball(x + dx * 2 * s, y + dy * 2 * s, 3.8 * s, 3.5 * s, b); p.ell(x, y, 1.5 * s, 1.5 * s, '#3a1808');
 }
+const PJ = ['#2a2668', '#4a48a8', '#7c80e0'], CURL = ['#b87018', '#eeb436', '#ffe486'];
 function nolan(o) {
   return spr(40, 46, p => {
     const { f1 = [16, 43], f2 = [22, 43], h1 = [13, 33], h2 = [26, 33], b = 0, l = 0, mouth = 0, blink = 0, strum = 0, hair = 0 } = o;
     const hx = 18, hy = 34 + b, nx = 19 + l, ny = 26 + b, X = 20 + l, Y = 15 + b;
-    const leg = (hx, f) => { p.limb(hx, hy, f[0], f[1] - 3, 2.4, 2, DENIM); p.ball(f[0] + 1.2, f[1] - 1, 3.4, 2, RED); p.line(f[0] - 1, f[1], f[0] + 4, f[1], '#fff2dc'); };
+    const cuff = (x, y) => p.ball(x, y, 2, 1.6, ['#d86010', '#ff9428', '#ffc058']);
+    const leg = (hx, f) => { p.limb(hx, hy, f[0], f[1] - 3, 2.7, 2.2, PJ); cuff(f[0], f[1] - 3.4); p.ball(f[0] + 1.2, f[1] - 1, 3.4, 2, RED); p.line(f[0] - 1, f[1], f[0] + 4, f[1], '#fff2dc'); };
+    const arm = (x, y, h) => { p.limb(x, y, h[0], h[1], 2.3, 1.8, PJ); cuff(x + (h[0] - x) * .82, y + (h[1] - y) * .82); p.ball(h[0], h[1], 1.9, 1.9, SKIN); };
     if (!strum) guitar(p, hx - 5, hy - 5, -.55, -.83, .85);
-    p.limb(nx - 2, ny + 2, h1[0], h1[1], 2, 1.6, TEAL); p.ball(h1[0], h1[1], 1.9, 1.9, SKIN);
-    leg(hx - 2, f1); leg(hx + 2, f2);
-    // striped poncho
-    const L = [[nx - 5, ny - 1], [nx + 5, ny - 1], [hx + 8, hy + 2], [hx, hy + 4], [hx - 7, hy + 2]];
-    p.poly(L, TEAL[1]); p.limb(nx - 3, ny + 2, hx - 5, hy, 1, 1, TEAL[2]); p.limb(nx + 5, ny + 3, hx + 7, hy + 1, .8, .8, TEAL[0]);
-    for (let i = -6; i < 8; i++) { p.set(hx + i, hy - 1, i & 1 ? '#ffe9b0' : '#f58a2c'); p.set(hx + i, hy, i & 1 ? '#f58a2c' : '#ffe9b0'); if (Math.abs(i) < 6) p.set(hx + i + .4, hy - 4, '#e8408c'); }
-    p.limb(nx - 4, ny - 1, nx + 4, ny - 1, 1.4, 1.4, ['#c85a10', '#ff9c28', '#ffc850']);
-    // head
-    p.ball(X - 2, Y - 2, 10, 9.4, HAIR); p.ball(X - 7, Y + 3, 3.6, 4.4, HAIR);
-    p.ball(X + 2, Y + 2, 8.2, 7.6, SKIN); p.ell(X - 5, Y + 3, 2, 2.4, SKIN[1]); p.set(X - 5, Y + 3, SKIN[0]);
-    // fringe & tousled tufts
-    p.poly([[X - 8, Y - 1], [X - 5, Y - 10], [X + 5, Y - 9], [X + 10, Y - 3], [X + 7, Y - 3], [X + 5, Y - 1], [X + 3, Y - 4], [X, Y - 1], [X - 2, Y - 3], [X - 5, Y + 1]], HAIR[1]);
-    p.line(X - 4, Y - 7, X + 3, Y - 8, HAIR[2]); p.line(X - 5, Y - 6, X + 4, Y - 7, HAIR[2]); p.line(X + 4, Y - 5, X + 7, Y - 4, HAIR[2]);
-    p.limb(X - 1, Y - 10, X - 4 - hair, Y - 13, 1.4, .7, HAIR); p.limb(X + 2, Y - 10, X + 4 - hair, Y - 13, 1.4, .7, HAIR); p.limb(X - 9, Y - 5, X - 13 - hair, Y - 6 + hair, 1.6, .7, HAIR); p.limb(X - 10, Y, X - 13 - hair, Y + 1, 1.4, .7, HAIR);
-    p.line(X - 3, Y - 4, X - 5, Y - 1, HAIR[0]); p.line(X + 3, Y - 5, X + 3, Y - 4, HAIR[0]);
-    for (const e of [X + 1, X + 7]) if (blink) p.line(e - 1, Y + 3, e + 1, Y + 3, '#5a2c30'); else { p.rect(e - 1, Y + 1, 2, 4, '#24306a'); p.set(e - 1, Y + 1, '#fff'); }
-    p.rect(X - 2, Y + 5, 2, 1, '#ff9484'); p.rect(X + 8, Y + 5, 2, 1, '#ff9484'); p.set(X + 4, Y + 4, SKIN[0]);
-    if (mouth === 1) { p.rect(X + 2, Y + 6, 4, 2, '#8a2030'); p.rect(X + 2, Y + 6, 4, 1, '#fff'); } else if (mouth === 2) p.ell(X + 4, Y + 7, 1.4, 1.4, '#8a2030'); else { p.line(X + 2, Y + 6, X + 5, Y + 6, '#a8483c'); p.set(X + 6, Y + 5, '#a8483c'); }
+    arm(nx - 2, ny + 2, h1); leg(hx - 2, f1); leg(hx + 2, f2);
+    // spooky pajamas: button-up top, orange piping, a crescent moon and little bones
+    p.limb(nx, ny + 2, hx, hy - 1, 5, 5.6, PJ);
+    p.line(nx + 2, ny + 1, hx + 2, hy + 2, '#ff9428'); p.line(hx - 5, hy + 3, hx + 5, hy + 3, '#ff9428');
+    const W = '#fffdf0'; for (const [mx, my] of [[-3, -5], [-4, -4], [-4, -3], [-3, -2], [-2, -2]]) p.set(hx + mx, hy + my, '#ffe486');
+    p.line(hx + 4, hy - 2, hx + 5, hy - 1, W); p.set(hx + 5, hy - 5, W); p.set(hx - 1, hy + 1, W);
+    p.line(nx - 3, ny - 1, nx + 4, ny - 1, '#ff9428'); p.line(nx - 2, ny, nx + 3, ny, '#ffc058');
+    // straight on top, curls bouncing at the back
+    p.ball(X - 1, Y - 2.5, 9.6, 8.6, CURL);
+    for (const [cx, cy, r] of [[-10.5, -3, 2.3], [-11 - hair * .5, .5, 2.4], [-10 - hair * .5, 4, 2.4], [-7, 5.5, 2.2]]) { p.ball(X + cx, Y + cy, r, r, CURL); p.set(X + cx, Y + cy, CURL[0]); p.set(X + cx + 1, Y + cy, CURL[0]); p.set(X + cx + 1, Y + cy - 1, CURL[0]); }
+    // round face
+    p.ball(X + 2, Y + 2.5, 8.4, 7.8, SKIN); p.ball(X - 2.5, Y + 5, 4, 3.8, [SKIN[1], SKIN[1], SKIN[1]]); p.ball(X + 7, Y + 5, 3.6, 3.6, [SKIN[1], SKIN[1], SKIN[1]]);
+    p.ell(X - 5, Y + 3, 2, 2.4, SKIN[1]); p.set(X - 5, Y + 3, SKIN[0]);
+    // bangs combed to one side from a part
+    p.poly([[X - 8, Y + 2], [X - 9, Y - 5], [X - 4, Y - 10], [X + 4, Y - 10], [X + 10, Y - 4], [X + 11, Y + 1], [X + 8, Y - 1], [X + 4, Y - 2], [X, Y - 3], [X - 4, Y - 2], [X - 6, Y + 2]], CURL[1]);
+    p.line(X - 4, Y - 8, X + 3, Y - 7, CURL[2]); p.line(X + 3, Y - 7, X + 8, Y - 4, CURL[2]); p.line(X - 5, Y - 7, X + 1, Y - 6, CURL[2]); p.line(X - 2, Y - 5, X + 2, Y - 4, CURL[0]); p.line(X + 5, Y - 4, X + 8, Y - 2, CURL[0]); p.line(X - 6, Y - 5, X - 7, Y, CURL[2]);
+    for (const e of [X + 1, X + 7]) if (blink) p.line(e - 1, Y + 3, e + 1, Y + 3, '#5a2c1c'); else { p.rect(e - 1, Y + 1, 2, 4, '#5c2e14'); p.set(e, Y + 4, '#94582c'); p.set(e - 1, Y + 1, '#ffffff'); }
+    p.rect(X - 3, Y + 5, 3, 2, '#ffa08c'); p.rect(X + 8, Y + 5, 2, 2, '#ffa08c'); p.set(X + 4, Y + 4, SKIN[0]);
+    if (mouth === 2) p.ell(X + 4, Y + 7, 1.4, 1.4, '#8a2030');
+    else { p.rect(X + 1, Y + 6, 6, 2, '#8a2030'); p.rect(X + 1, Y + 6, 6, 1, '#ffffff'); p.set(X, Y + 5, '#a8483c'); p.set(X + 7, Y + 5, '#a8483c'); if (mouth === 1) p.rect(X + 2, Y + 8, 4, 1, '#e0606c'); else { p.set(X + 1, Y + 7, SKIN[1]); p.set(X + 6, Y + 7, SKIN[1]); } }
     if (strum) guitar(p, hx + 3, hy - 3, .86, -.5, .85, strum === 2);
-    p.limb(nx + 1, ny + 2, h2[0], h2[1], 2.2, 1.7, TEAL); p.ball(h2[0], h2[1], 2, 2, SKIN);
+    arm(nx + 1, ny + 2, h2);
   });
 }
 const both = c => ({ r: c, l: flip(c), w: c.width, h: c.height });
