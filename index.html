@@ -18,7 +18,7 @@ body.port.playing{align-items:flex-start}
 canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
 .sys{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px;z-index:3}
 .sys button{width:38px;height:38px;border-radius:10px;border:2px solid #f7b52c88;background:#28103caa;color:#fff;font-size:17px;padding:0}
-.sys #rumble{width:auto;padding:0 12px;font-size:14px;font-weight:700}.sys [hidden]{display:none}.padded .pad{display:none!important}
+.sys #rumble{width:auto;padding:0 12px;font-size:14px;font-weight:700}.sys [hidden],.playing #rumble{display:none}.padded .pad{display:none!important}
 #pause{display:none}.playing #pause{display:block}
 .pad{display:none;position:fixed;z-index:2;border-radius:50%;border:3px solid #ffe07099;background:#28103c88;color:#fff;align-items:center;justify-content:center;flex-direction:column;font-weight:800;line-height:1;pointer-events:none;--s:clamp(56px,17vmin,84px);width:var(--s);height:var(--s);font-size:calc(var(--s)*.38)}
 .pad small{font-size:10px;letter-spacing:.06em;margin-top:3px}
@@ -37,8 +37,8 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image
 .form :focus-visible{outline:3px solid #fff;outline-offset:1px}
 </style></head><body>
 <canvas id="c" aria-label="Nolan and the Night of a Thousand Waffles, a platform game"></canvas>
-<div class="sys"><button id="rumble" hidden>📳 Turn on rumble</button><button id="pause" aria-label="Pause">⏸</button><button id="mute" aria-label="Sound">🔊</button></div>
+<div class="sys"><button id="rumble" hidden>🎮 Controller rumble</button><button id="pause" aria-label="Pause">⏸</button><button id="mute" aria-label="Sound">🔊</button></div>
 <form class="form" id="form" hidden autocomplete="off"><span>YOUR SCORE</span><b id="fs"></b><small id="fb"></small><label for="fn" id="fl">First name or nickname for the leaderboard</label><input id="fn" maxlength="10" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><div><button type="button" id="skip">Skip</button><button type="submit">Save score</button></div></form>
 <div class="pad" id="b-l">◀</div><div class="pad" id="b-r">▶</div><div class="pad" id="b-note">♪<small>MUSIC</small></div><div class="pad" id="b-toss">🧇<small>TOSS</small></div><div class="pad" id="b-jump">▲<small>JUMP</small></div>
-<script src="art.js?v=5"></script><script src="audio.js?v=3"></script><script src="scores.js?v=1"></script><script src="levels.js?v=2"></script><script src="controller.js?v=1"></script><script src="dedication.js?v=1"></script><script src="game.js?v=6"></script>
+<script src="art.js?v=5"></script><script src="audio.js?v=3"></script><script src="scores.js?v=1"></script><script src="levels.js?v=2"></script><script src="controller.js?v=2"></script><script src="dedication.js?v=1"></script><script src="game.js?v=7"></script>
 </body></html>

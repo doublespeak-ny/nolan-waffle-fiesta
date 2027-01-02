@@ -12,7 +12,7 @@ An original 16-bit-style birthday platformer. Plain HTML/JS with no build step a
 
 Testing on desktop: Shift+1 to Shift+4 jumps to a stage, Shift+5 to the boss, Shift+6 to the ending, Shift+0 to the dedication.
 
-Controller (standard layout): stick or D-pad moves, A jumps, X or right shoulder plays music, Y, B or left shoulder tosses, Start pauses, Select turns rumble on or off.
+Controller (standard layout): stick or D-pad moves, A jumps, X or right shoulder plays music, Y, B or left shoulder tosses, Start pauses, Select turns rumble on or off. Rumble on the 8BitDo Ultimate 2C needs its USB adapter or a cable; it has none over Bluetooth.
 
 - `dedication.js`: the ofrenda for Papa Jack
 - `controller.js`: controller input and rumble

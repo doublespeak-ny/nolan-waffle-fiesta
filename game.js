@@ -330,4 +330,4 @@ function draw() {
 }
 let last = 0, acc = 0;
 function loop(t) { requestAnimationFrame(loop); if (window.__manual) return; Pad.poll(); acc += Math.min(100, t - last); last = t; let n = 0; while (acc >= 16.6 && n++ < 6) { step(); acc -= 16.667; } if (n) draw(); }
-if (touch) document.body.classList.add('touch'); resize(); buildArt(); title(); requestAnimationFrame(loop);
+if (touch) document.body.classList.add('touch'); resize(); buildArt(); title(); Pad.ui(); Pad.find(); requestAnimationFrame(loop);

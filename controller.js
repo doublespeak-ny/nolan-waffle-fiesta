@@ -1,34 +1,54 @@
 'use strict';
-/* Game controllers: buttons, menus, name entry and rumble. Works with any standard pad; tuned for the 8BitDo Ultimate 2C. */
+/* Game controllers: buttons, menus, name entry and rumble. Works with any standard pad; tuned for the 8BitDo Ultimate 2C.
+   That pad refuses rumble over Bluetooth, so rumble needs its 2.4G USB adapter or a USB cable. */
 const Pad = (() => {
-  const C = { on: false, rumble: true, hid: null, used: false }; let prev = {}, rep = {}, until = 0, power = 0, stopT = 0, chain = Promise.resolve(), q = [], openedAt = 0, wasAsking = false;
+  const C = { on: false, rumble: true, usb: null, used: false }; let prev = {}, rep = {}, until = 0, power = 0, stopT = 0, chain = Promise.resolve(), q = [], openedAt = 0, wasAsking = false;
   try { C.rumble = localStorage.getItem('nolan-rumble') !== 'off'; } catch (e) { }
-  const pads = () => { try { return [...navigator.getGamepads()].filter(p => p && p.connected && p.buttons.length > 3); } catch (e) { return []; } };
+  const pads = () => { if (C.usb) return [C.usb.pad]; try { return [...navigator.getGamepads()].filter(p => p && p.connected && p.buttons.length > 3); } catch (e) { return []; } };
   const native = p => { const a = p && p.vibrationActuator; return a && a.playEffect && (!a.effects || a.effects.includes('dual-rumble')) ? a : null; };
   const now = () => performance.now();
-  // Chrome's own rumble skips this pad over Bluetooth, so send its vibration report (id 5: four motors, 0-100) directly.
-  const report = (s, w) => { const d = C.hid; if (!d || !d.opened) return; chain = chain.then(() => d.sendReport(5, new Uint8Array([Math.round(s * 100), Math.round(w * 100), 0, 0]))).catch(() => { }); };
-  const canHid = d => d.collections.some(c => (c.outputReports || []).some(r => r.reportId === 5));
-  async function useHid(d) { if (!canHid(d)) return false; if (!d.opened) await d.open(); C.hid = d; ui(); return true; }
-  C.find = async () => { if (!navigator.hid) return; try { for (const d of await navigator.hid.getDevices()) if (d.vendorId === 0x2dc8 && await useHid(d)) return; } catch (e) { } };
-  C.ask = async () => { try { for (const d of await navigator.hid.requestDevice({ filters: [{ vendorId: 0x2dc8 }] })) if (await useHid(d)) { C.rumble = true; C.buzz(350, .8, .8); return true; } } catch (e) { } return false; };
+  // Direct USB link (Xbox 360 style), for when the browser does not pick the adapter up as a gamepad by itself.
+  const blank = id => ({ id, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
+  function read(pad, d) { // 20-byte input report
+    if (d.byteLength < 14 || d.getUint8(0) !== 0 || d.getUint8(1) !== 0x14) return; const b = d.getUint16(2, true), set = (i, v) => { pad.buttons[i] = { pressed: v > .12, value: v }; };
+    [[12, 0], [13, 1], [14, 2], [15, 3], [9, 4], [8, 5], [10, 6], [11, 7], [4, 8], [5, 9], [16, 10], [0, 12], [1, 13], [2, 14], [3, 15]].forEach(([i, k]) => set(i, b >> k & 1)); set(6, d.getUint8(4) / 255); set(7, d.getUint8(5) / 255);
+    for (let i = 0; i < 4; i++) pad.axes[i] = d.getInt16(6 + i * 2, true) / 32768 * (i & 1 ? -1 : 1);
+  }
+  const report = (s, w) => { const u = C.usb; if (u) chain = chain.then(() => u.dev.transferOut(u.out, new Uint8Array([0, 8, 0, Math.round(s * 255), Math.round(w * 255), 0, 0, 0]))).catch(() => { }); };
+  async function useUsb(dev) {
+    if (!dev.opened) await dev.open(); if (!dev.configuration) await dev.selectConfiguration(1);
+    for (const f of dev.configuration.interfaces) for (const a of f.alternates) {
+      if (a.interfaceClass !== 255 || a.interfaceSubclass !== 93 || a.interfaceProtocol !== 1) continue; const I = a.endpoints.find(e => e.direction === 'in'), O = a.endpoints.find(e => e.direction === 'out'); if (!I || !O) continue;
+      await dev.claimInterface(f.interfaceNumber); const u = C.usb = { dev, out: O.endpointNumber, pad: blank('USB ' + dev.productName) }; ui();
+      (async () => { try { while (C.usb === u) { const d = await dev.transferIn(I.endpointNumber, I.packetSize); if (d.data) read(u.pad, d.data); if (d.status === 'stall') await dev.clearHalt('in', I.endpointNumber); } } catch (e) { if (C.usb === u) { C.usb = null; ui(); } } })(); return true;
+    }
+    await dev.close(); return false;
+  }
+  C.find = async () => { if (!navigator.usb || C.usb || native(pads()[0])) return; try { for (const d of await navigator.usb.getDevices()) if (d.vendorId === 0x2dc8 && await useUsb(d)) return; } catch (e) { } };
+  C.ask = async () => { // returns what to tell the player
+    if (native(pads()[0])) { C.rumble = C.used = true; C.buzz(450, 1, 1); return 'Did it buzz? You are set'; }
+    let d; try { d = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x2dc8 }] }); } catch (e) { return 'Plug in the USB adapter, then click again'; }
+    try { if (await useUsb(d)) { C.rumble = C.used = true; C.buzz(450, 1, 1); return 'Did it buzz? You are set'; } return 'That mode has no rumble. Try the 2.4G switch'; } catch (e) { C.why = String(e); return 'Adapter is busy: ' + (e.name || 'error'); }
+  };
   function fire(ms, s, w) {
     const t = now(), pw = Math.max(s, w); if (t < until && pw < power) return; until = t + ms; power = pw; const a = native(pads()[0]);
     if (a) { try { const r = a.playEffect('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
-    else if (C.hid) { report(s, w); clearTimeout(stopT); stopT = setTimeout(() => report(0, 0), ms); }
+    else if (C.usb) { report(s, w); clearTimeout(stopT); stopT = setTimeout(() => report(0, 0), ms); }
   }
-  C.buzz = (ms, s, w, delay = 0) => { if (!C.rumble || !C.used && !C.hid) return; if (delay) q.push({ t: now() + delay, a: [ms, s, w] }); else fire(ms, s, w); };
+  C.buzz = (ms, s, w, delay = 0) => { if (!C.rumble || !C.used) return; if (delay) q.push({ t: now() + delay, a: [ms, s, w] }); else fire(ms, s, w); };
   C.stop = () => { q = []; until = 0; clearTimeout(stopT); report(0, 0); const a = native(pads()[0]); if (a && a.reset) try { a.reset().catch(() => { }); } catch (e) { } };
   // what each moment feels like: [milliseconds, heavy motor, light motor, delay]
   const FEEL = {
-    jump: [[45, 0, .25]], land: [[60, .3, .1]], waffle: [[35, 0, .3]], gold: [[80, .2, .5], [80, .3, .6, 110], [180, .5, .9, 220]], heart: [[70, .5, .1], [110, .7, .2, 150]], syrup: [[420, .2, .7]],
-    strum: [[30, 0, .5], [50, .15, .35, 45]], toss: [[50, .1, .35]], pop: [[110, .5, .6]], bounce: [[170, .7, .3]], hurt: [[300, 1, .8]], rope: [[70, .2, .3]], bark: [[70, .6, .2], [70, .6, .2, 200]],
-    boss: [[170, .85, .5]], laugh: [0, 1, 2, 3, 4].map(i => [55, .35, .2, i * 110]), roll: [[110, .16, .1]], river: [[260, .1, 0]], quake: [[130, .5, .2]], geyser: [[340, .35, .25]], crack: [[300, .1, .4]], splash: [[380, .8, .5]],
-    win: [[90, .4, .4], [90, .4, .4, 190], [90, .5, .5, 380], [420, .9, .9, 570]], sel: [[40, .1, .4]], firework: [[90, .2, .3]]
+    jump: [[70, .1, .45]], land: [[80, .45, .15]], waffle: [[55, 0, .4]], gold: [[90, .3, .6], [90, .4, .8, 120], [240, .7, 1, 240]], heart: [[90, .7, .2], [140, .9, .3, 170]], syrup: [[500, .4, .9]],
+    strum: [[60, .15, .75], [80, .4, .5, 75]], toss: [[95, .55, .5]], pop: [[150, .9, .7]], bounce: [[220, .9, .4]], hurt: [[380, 1, 1]], rope: [[100, .35, .4]], bark: [[90, .8, .3], [90, .8, .3, 210]],
+    boss: [[210, 1, .7]], laugh: [0, 1, 2, 3, 4].map(i => [75, .5, .3, i * 120]), roll: [[140, .28, .2]], river: [[300, .22, 0]], quake: [[200, .8, .4]], geyser: [[420, .5, .4]], crack: [[380, .2, .65]], splash: [[460, 1, .7]],
+    win: [[110, .6, .6], [110, .6, .6, 190], [110, .7, .7, 380], [520, 1, 1, 570]], sel: [[70, .2, .5]], firework: [[120, .4, .5]]
   };
   C.feel = n => { for (const [ms, s, w, d] of FEEL[n] || []) C.buzz(ms, s, w, d); };
   C.toggle = () => { C.rumble = !C.rumble; try { localStorage.setItem('nolan-rumble', C.rumble ? 'on' : 'off'); } catch (e) { } if (C.rumble) C.feel('gold'); else C.stop(); if (state === 'play') say(C.rumble ? 'RUMBLE ON' : 'RUMBLE OFF', P.x, P.y - 44); ui(); };
-  function ui() { const b = $('rumble'), p = pads()[0]; b.hidden = !(C.on && !C.hid && !native(p) && navigator.hid && p && /2dc8|8bitdo/i.test(p.id)); }
+  const label = '\u{1F3AE} Controller rumble';
+  function ui() { const b = $('rumble'); b.hidden = touch || !navigator.usb || !!C.usb || C.felt; if (b.hidden) b.textContent = label; }
+  C.ui = ui;
   const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .!-';
   function nameEntry(e) { // arcade style: up/down picks a letter, right adds, left deletes, A saves, B skips
     const f = $('fn'); let v = f.value.toUpperCase(); const turn = d => { const c = v.slice(-1), i = LET.indexOf(c); v = v ? v.slice(0, -1) + LET[(i + d + LET.length) % LET.length] : 'A'; };
@@ -49,7 +69,7 @@ const Pad = (() => {
   };
   addEventListener('gamepadconnected', () => C.find()); document.addEventListener('touchstart', () => { if (C.used) { C.used = false; document.body.classList.remove('padded'); } }, { passive: true, capture: true });
   addEventListener('pagehide', C.stop); document.addEventListener('visibilitychange', () => { if (document.hidden) C.stop(); });
-  if (navigator.hid) navigator.hid.addEventListener('disconnect', e => { if (e.device === C.hid) { C.hid = null; ui(); } });
-  document.getElementById('rumble').onclick = async e => { const b = e.currentTarget; Snd.init(); b.blur(); if (!await C.ask()) b.textContent = 'Rumble not connected. Try again'; };
+  if (navigator.usb) { navigator.usb.addEventListener('disconnect', e => { if (C.usb && e.device === C.usb.dev) { C.usb = null; ui(); } }); navigator.usb.addEventListener('connect', () => C.find()); }
+  document.getElementById('rumble').onclick = async e => { const b = e.currentTarget; Snd.init(); b.blur(); const m = await C.ask(); b.textContent = m; if (/set$/.test(m)) { b.hidden = false; C.felt = true; setTimeout(ui, 3500); } };
   return C;
 })();
