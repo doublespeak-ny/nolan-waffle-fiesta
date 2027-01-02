@@ -88,7 +88,7 @@ function guitar(p, x, y, dx, dy, s = 1, gold) {
   p.ball(x + dx * 14 * s, y + dy * 14 * s, 1.8, 1.8, b);
   p.ball(x - dx * 3 * s, y - dy * 3 * s, 5 * s, 4.6 * s, b); p.ball(x + dx * 2 * s, y + dy * 2 * s, 3.8 * s, 3.5 * s, b); p.ell(x, y, 1.5 * s, 1.5 * s, '#3a1808');
 }
-const JKT = ['#0c5c6c', '#18a0a0', '#68e0cc'], BOOT = ['#4a2412', '#8a4a22', '#c07c40'], CURL = ['#b87018', '#eeb436', '#ffe486'];
+const JKT = ['#7c1228', '#c4243a', '#f05c58'], BOOT = ['#4a2412', '#8a4a22', '#c07c40'], CURL = ['#b87018', '#eeb436', '#ffe486'];
 function nolan(o) {
   return spr(40, 46, p => {
     const { f1 = [16, 43], f2 = [22, 43], h1 = [13, 33], h2 = [26, 33], b = 0, l = 0, mouth = 0, blink = 0, strum = 0, hair = 0 } = o;
@@ -98,7 +98,7 @@ function nolan(o) {
     const arm = (x, y, h) => { p.limb(x, y, h[0], h[1], 2.3, 1.8, JKT); cuff(x + (h[0] - x) * .82, y + (h[1] - y) * .82); p.ball(h[0], h[1], 1.9, 1.9, SKIN); };
     if (!strum) guitar(p, hx - 5, hy - 5, -.55, -.83, .85);
     arm(nx - 2, ny + 2, h1); leg(hx - 2, f1); leg(hx + 2, f2);
-    // fiesta musician: open turquoise jacket with gold embroidery, cream shirt, marigold neckerchief
+    // fiesta musician: open red jacket with gold embroidery, cream shirt, marigold neckerchief
     p.limb(nx, ny + 2, hx, hy - 1, 5, 5.4, JKT); p.rect(hx - 4, hy + 2, 9, 2, DENIM[1]); p.rect(hx - 4, hy + 2, 9, 1, BOOT[1]); p.rect(hx + 1, hy + 2, 2, 1, GOLD[2]);
     p.poly([[nx, ny - 1], [nx + 5, ny - 1], [hx + 5, hy + 2], [hx, hy + 2]], '#f8ecd4'); p.line(nx + 3, ny + 2, hx + 3, hy + 1, '#d8bc98');
     p.line(nx - 1, ny + 1, hx - 1, hy + 1, GOLD[1]); p.line(nx + 5, ny + 2, hx + 5, hy + 1, GOLD[0]); for (const [q, w] of [[-4, -5], [-3, -3], [-5, -2], [-3, 0]]) p.set(hx + q, hy + w, GOLD[2]);
