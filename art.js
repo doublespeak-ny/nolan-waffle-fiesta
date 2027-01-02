@@ -88,22 +88,21 @@ function guitar(p, x, y, dx, dy, s = 1, gold) {
   p.ball(x + dx * 14 * s, y + dy * 14 * s, 1.8, 1.8, b);
   p.ball(x - dx * 3 * s, y - dy * 3 * s, 5 * s, 4.6 * s, b); p.ball(x + dx * 2 * s, y + dy * 2 * s, 3.8 * s, 3.5 * s, b); p.ell(x, y, 1.5 * s, 1.5 * s, '#3a1808');
 }
-const PJ = ['#2a2668', '#4a48a8', '#7c80e0'], CURL = ['#b87018', '#eeb436', '#ffe486'];
+const JKT = ['#0c5c6c', '#18a0a0', '#68e0cc'], BOOT = ['#4a2412', '#8a4a22', '#c07c40'], CURL = ['#b87018', '#eeb436', '#ffe486'];
 function nolan(o) {
   return spr(40, 46, p => {
     const { f1 = [16, 43], f2 = [22, 43], h1 = [13, 33], h2 = [26, 33], b = 0, l = 0, mouth = 0, blink = 0, strum = 0, hair = 0 } = o;
     const hx = 18, hy = 34 + b, nx = 19 + l, ny = 26 + b, X = 20 + l, Y = 15 + b;
-    const cuff = (x, y) => p.ball(x, y, 2, 1.6, ['#d86010', '#ff9428', '#ffc058']);
-    const leg = (hx, f) => { p.limb(hx, hy, f[0], f[1] - 3, 2.7, 2.2, PJ); cuff(f[0], f[1] - 3.4); p.ball(f[0] + 1.2, f[1] - 1, 3.4, 2, RED); p.line(f[0] - 1, f[1], f[0] + 4, f[1], '#fff2dc'); };
-    const arm = (x, y, h) => { p.limb(x, y, h[0], h[1], 2.3, 1.8, PJ); cuff(x + (h[0] - x) * .82, y + (h[1] - y) * .82); p.ball(h[0], h[1], 1.9, 1.9, SKIN); };
+    const cuff = (x, y) => p.ball(x, y, 2, 1.5, GOLD);
+    const leg = (hx, f) => { p.limb(hx, hy, f[0], f[1] - 3, 2.6, 2.1, DENIM); p.rect(f[0] - 2, f[1] - 5, 5, 4, BOOT[1]); p.rect(f[0] - 2, f[1] - 5, 5, 1, BOOT[2]); p.ball(f[0] + 1.2, f[1] - 1.2, 3.5, 1.9, BOOT); p.line(f[0] - 2, f[1], f[0] + 4, f[1], '#2c140c'); };
+    const arm = (x, y, h) => { p.limb(x, y, h[0], h[1], 2.3, 1.8, JKT); cuff(x + (h[0] - x) * .82, y + (h[1] - y) * .82); p.ball(h[0], h[1], 1.9, 1.9, SKIN); };
     if (!strum) guitar(p, hx - 5, hy - 5, -.55, -.83, .85);
     arm(nx - 2, ny + 2, h1); leg(hx - 2, f1); leg(hx + 2, f2);
-    // spooky pajamas: button-up top, orange piping, a crescent moon and little bones
-    p.limb(nx, ny + 2, hx, hy - 1, 5, 5.6, PJ);
-    p.line(nx + 2, ny + 1, hx + 2, hy + 2, '#ff9428'); p.line(hx - 5, hy + 3, hx + 5, hy + 3, '#ff9428');
-    const W = '#fffdf0'; for (const [mx, my] of [[-3, -5], [-4, -4], [-4, -3], [-3, -2], [-2, -2]]) p.set(hx + mx, hy + my, '#ffe486');
-    p.line(hx + 4, hy - 2, hx + 5, hy - 1, W); p.set(hx + 5, hy - 5, W); p.set(hx - 1, hy + 1, W);
-    p.line(nx - 3, ny - 1, nx + 4, ny - 1, '#ff9428'); p.line(nx - 2, ny, nx + 3, ny, '#ffc058');
+    // fiesta musician: open turquoise jacket with gold embroidery, cream shirt, marigold neckerchief
+    p.limb(nx, ny + 2, hx, hy - 1, 5, 5.4, JKT); p.rect(hx - 4, hy + 2, 9, 2, DENIM[1]); p.rect(hx - 4, hy + 2, 9, 1, BOOT[1]); p.rect(hx + 1, hy + 2, 2, 1, GOLD[2]);
+    p.poly([[nx, ny - 1], [nx + 5, ny - 1], [hx + 5, hy + 2], [hx, hy + 2]], '#f8ecd4'); p.line(nx + 3, ny + 2, hx + 3, hy + 1, '#d8bc98');
+    p.line(nx - 1, ny + 1, hx - 1, hy + 1, GOLD[1]); p.line(nx + 5, ny + 2, hx + 5, hy + 1, GOLD[0]); for (const [q, w] of [[-4, -5], [-3, -3], [-5, -2], [-3, 0]]) p.set(hx + q, hy + w, GOLD[2]);
+    p.limb(nx - 3, ny, nx + 4, ny, 1.3, 1.3, MARI[1]); p.poly([[nx + 1, ny], [nx + 5, ny], [nx + 3, ny + 4]], MARI[1][1]);
     // straight on top, curls bouncing at the back
     p.ball(X - 1, Y - 2.5, 9.6, 8.6, CURL);
     for (const [cx, cy, r] of [[-10.5, -3, 2.3], [-11 - hair * .5, .5, 2.4], [-10 - hair * .5, 4, 2.4], [-7, 5.5, 2.2]]) { p.ball(X + cx, Y + cy, r, r, CURL); p.set(X + cx, Y + cy, CURL[0]); p.set(X + cx + 1, Y + cy, CURL[0]); p.set(X + cx + 1, Y + cy - 1, CURL[0]); }
