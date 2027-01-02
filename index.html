@@ -18,6 +18,7 @@ body.port.playing{align-items:flex-start}
 canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
 .sys{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:8px;z-index:3}
 .sys button{width:38px;height:38px;border-radius:10px;border:2px solid #f7b52c88;background:#28103caa;color:#fff;font-size:17px;padding:0}
+.sys #rumble{width:auto;padding:0 12px;font-size:14px;font-weight:700}.sys [hidden]{display:none}.padded .pad{display:none!important}
 #pause{display:none}.playing #pause{display:block}
 .pad{display:none;position:fixed;z-index:2;border-radius:50%;border:3px solid #ffe07099;background:#28103c88;color:#fff;align-items:center;justify-content:center;flex-direction:column;font-weight:800;line-height:1;pointer-events:none;--s:clamp(56px,17vmin,84px);width:var(--s);height:var(--s);font-size:calc(var(--s)*.38)}
 .pad small{font-size:10px;letter-spacing:.06em;margin-top:3px}
@@ -29,9 +30,15 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image
 #b-toss{right:calc(20px + var(--s)*.62 + env(safe-area-inset-right));bottom:calc(28px + var(--s) + env(safe-area-inset-bottom))}
 .port .pad{--s:clamp(60px,19vw,88px)}
 .port #b-l,.port #b-r,.port #b-jump{bottom:calc(10vh + env(safe-area-inset-bottom))}.port #b-note{bottom:calc(8vh + env(safe-area-inset-bottom))}.port #b-toss{bottom:calc(9vh + 10px + var(--s) + env(safe-area-inset-bottom))}
+.form{position:fixed;z-index:4;top:max(12px,9vh);left:50%;transform:translateX(-50%);width:min(320px,calc(100vw - 32px));padding:14px 18px 12px;background:#28103cf5;border:3px solid #f7b52c;outline:3px solid #1c0f2a;border-radius:6px;color:#fff;text-align:center;font-family:ui-monospace,Menlo,Consolas,monospace}
+.form[hidden]{display:none}.form b{display:block;font-size:30px;line-height:1.1;color:#ffe070}.form small{display:block;color:#c8b0f0;font-size:12px;margin:2px 0 8px}
+.form label{display:block;font-size:14px;margin-bottom:5px}.form input{width:100%;font:700 22px ui-monospace,Menlo,Consolas,monospace;text-align:center;text-transform:uppercase;padding:7px;border:2px solid #6cf0e0;border-radius:4px;background:#10061c;color:#fff;-webkit-user-select:text;user-select:text;touch-action:auto}
+.form div{display:flex;gap:10px;margin-top:9px}.form button{flex:1;min-height:44px;font:700 16px ui-monospace,Menlo,Consolas,monospace;border-radius:4px;border:2px solid #ffe070;background:#b01c68;color:#fff}.form #skip{flex:.55;background:none;border-color:#8c6cac}
+.form :focus-visible{outline:3px solid #fff;outline-offset:1px}
 </style></head><body>
 <canvas id="c" aria-label="Nolan and the Night of a Thousand Waffles, a platform game"></canvas>
-<div class="sys"><button id="pause" aria-label="Pause">⏸</button><button id="mute" aria-label="Sound">🔊</button></div>
+<div class="sys"><button id="rumble" hidden>📳 Turn on rumble</button><button id="pause" aria-label="Pause">⏸</button><button id="mute" aria-label="Sound">🔊</button></div>
+<form class="form" id="form" hidden autocomplete="off"><span>YOUR SCORE</span><b id="fs"></b><small id="fb"></small><label for="fn" id="fl">First name or nickname for the leaderboard</label><input id="fn" maxlength="10" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><div><button type="button" id="skip">Skip</button><button type="submit">Save score</button></div></form>
 <div class="pad" id="b-l">◀</div><div class="pad" id="b-r">▶</div><div class="pad" id="b-note">♪<small>MUSIC</small></div><div class="pad" id="b-toss">🧇<small>TOSS</small></div><div class="pad" id="b-jump">▲<small>JUMP</small></div>
-<script src="art.js?v=2"></script><script src="audio.js?v=2"></script><script src="levels.js?v=2"></script><script src="game.js?v=3"></script>
+<script src="art.js?v=2"></script><script src="audio.js?v=3"></script><script src="scores.js?v=1"></script><script src="levels.js?v=2"></script><script src="controller.js?v=1"></script><script src="game.js?v=5"></script>
 </body></html>

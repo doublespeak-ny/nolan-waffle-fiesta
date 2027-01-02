@@ -4,10 +4,12 @@ let VW = 400, VH = 224, state = 'boot', tick = 0, L, P, cam = { x: 0, y: 0, shak
 const inp = { l: 0, r: 0, jump: 0, note: 0, toss: 0 }, hit = { jump: 0, note: 0, toss: 0, ok: 0 };
 const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a);
+let asking = false, titleT = 0, endBoard = false;
 let best = 0; try { best = +localStorage.getItem('nolan-best') || 0; } catch (e) { }
 
 /* ---------- screen & input ---------- */
 function resize() {
+  if (asking) return; // the phone keyboard resizes the page
   const w = innerWidth, h = innerHeight, port = h > w * 1.05; document.body.classList.toggle('port', port);
   let cw = w, ch = h; if (port) { ch = Math.min(h * (touch ? .64 : 1), w * 1.36); VW = 240; VH = Math.round(240 * ch / cw); }
   else { VH = 224; VW = Math.round(224 * w / h); if (VW > 480) { VW = 480; cw = h * 480 / 224; } VW = Math.max(VW, 256); if (VW === 256) ch = cw * 224 / 256; }
@@ -17,13 +19,14 @@ addEventListener('resize', resize);
 const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump', KeyX: 'note', KeyJ: 'note', KeyC: 'toss', KeyK: 'toss' };
 const press = k => { if (k in hit && !inp[k]) hit[k] = 7; inp[k] = 1; };
 addEventListener('keydown', e => {
+  if (asking) return;
   if (e.metaKey || e.ctrlKey) return; Snd.init(); if (e.shiftKey && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); if (!e.repeat) warp(+e.code[5]); return; } const k = KEY[e.code]; if (k || e.code === 'Enter') e.preventDefault(); if (e.repeat) return;
   if (k) press(k); if (e.code === 'Enter' || e.code === 'Space') hit.ok = 2; if (e.code === 'KeyM') mute(); if (e.code === 'KeyP' || e.code === 'Escape') pause();
 });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) inp[k] = 0; });
 const pads = ['l', 'r', 'jump', 'note', 'toss'];
 function touches(e) {
-  if (e.target.closest && e.target.closest('.sys')) return; e.preventDefault(); Snd.init(); const on = {};
+  if (e.target.closest && e.target.closest('.sys,.form')) return; e.preventDefault(); Snd.init(); const on = {};
   for (const t of e.touches) { let b = null, bd = 1e9; for (const k of pads) { const r = $('b-' + k).getBoundingClientRect(); if (!r.width) continue; const d = Math.hypot(t.clientX - r.left - r.width / 2, t.clientY - r.top - r.height / 2) / r.width; if (d < bd) { bd = d; b = k; } } if (b && bd < .95) on[b] = 1; }
   for (const k of pads) { if (on[k]) press(k); else inp[k] = 0; $('b-' + k).classList.toggle('on', !!on[k]); }
   if (e.type === 'touchstart') hit.ok = 2;
@@ -31,14 +34,14 @@ function touches(e) {
 for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(t, touches, { passive: false });
 cv.addEventListener('mousedown', () => { Snd.init(); hit.ok = 2; });
 document.addEventListener('contextmenu', e => e.preventDefault());
-const mute = () => { Snd.init(); $('mute').textContent = Snd.mute() ? '🔇' : '🔊'; }, pause = () => { if (state === 'play') { paused = !paused; Snd.sleep(paused); } };
+const mute = () => { Snd.init(); $('mute').textContent = Snd.mute() ? '🔇' : '🔊'; }, pause = () => { if (state === 'play') { paused = !paused; Pad.stop(); Snd.sleep(paused); } };
 $('mute').onclick = e => { mute(); e.target.blur(); }; $('pause').onclick = e => { pause(); e.target.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play') paused = true; Snd.sleep(true); } else if (!paused) Snd.sleep(false); for (const k in inp) inp[k] = 0; });
 
 /* ---------- flow ---------- */
 const go = cb => { if (!fadeCb) { fadeCb = cb; fade = 1; } };
 function setState(s) { state = s; document.body.classList.toggle('playing', s === 'play'); }
-function title() { setState('title'); Snd.play('title'); parts = []; shots = []; }
+function title() { setState('title'); titleT = 0; Board.load(); Snd.play('title'); parts = []; shots = []; }
 function newRun() { run = { waffles: 0, gold: 0, foes: 0, frames: 0, falls: 0 }; lvl = 0; }
 function tell(pages, theme, song, cb) { story = { pages, i: 0, t: 0, theme, cb }; setState('story'); if (song !== undefined) Snd.play(song); }
 const INTRO = [
@@ -60,7 +63,7 @@ function startLevel(n) {
 }
 // Testing shortcut: Shift+1-4 = stage, Shift+5 = boss, Shift+6 = ending. Skipped runs never save a best score.
 function warp(n) {
-  if (paused) { paused = false; Snd.sleep(false); } fade = 0; fadeCb = null; freeze = 0; for (const k in hit) hit[k] = 0; newRun(); run.test = 1; run.waffles = n > 4 ? 20 : 0; if (n === 6) return ending();
+  closeForm(); if (paused) { paused = false; Snd.sleep(false); } fade = 0; fadeCb = null; freeze = 0; for (const k in hit) hit[k] = 0; newRun(); run.test = 1; run.waffles = n > 4 ? 20 : 0; if (n === 6) return ending();
   startLevel(Math.min(n, 4) - 1); if (n === 5) { P.x = L.arena * TS + 24; P.y = 17 * TS; P.safe = { x: P.x, y: P.y }; P.cp = { x: P.x, y: P.y, cart: 0 }; P.roo = 1; cam.x = clamp(P.x - VW / 2, 0, L.px - VW); }
 }
 const score = () => run.waffles * 10 + run.gold * 500 + run.foes * 50;
@@ -79,7 +82,7 @@ function move(o, w, h) {
 function petals(x, y, n, sp = 2, cols = A.petal) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(.3, sp); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .6, c: cols[i % cols.length], life: rnd(24, 50), s: i % 3 ? 2 : 3, gr: .05 }); } }
 const say = (s, x, y, c = '#ffe070') => floats.push({ s, x, y, c, t: 50 });
 function hurt(n = 1, dir = 0) {
-  if (P.inv || P.boost > 0 && n < 2) return false; P.hp -= 1; P.inv = 100; cam.shake = 8; Snd.sfx('hurt'); petals(P.x, P.y - 14, 8, 2, ['#ff7a5c', '#fff']);
+  if (P.inv || P.boost > 0 && n < 2) return false; P.hp -= 1; P.inv = 100; cam.shake = 8; Snd.sfx('hurt'); Pad.feel('hurt'); petals(P.x, P.y - 14, 8, 2, ['#ff7a5c', '#fff']);
   if (!P.cart && !P.rope && dir && !L.ents.some(e => e.t === 'raft' && e.n && e.x < e.xe && Math.abs(P.x - e.x) < 60)) { P.vx = dir * 2.4; P.vy = -3; } if (P.hp <= 0) respawn(); return true;
 }
 function respawn() {
@@ -90,39 +93,40 @@ function respawn() {
 }
 function resetRides() { P.lift = null; for (const e of L.ents) if (e.t === 'raft' || e.t === 'crumb') { e.x = e.x0; e.y = e.y0; e.dx = 0; e.n = 0; e.vy = 0; } }
 function fell() {
-  P.hp--; P.inv = 110; Snd.sfx('hurt'); cam.shake = 6; if (P.hp <= 0) return respawn();
+  P.hp--; P.inv = 110; Snd.sfx('hurt'); Pad.feel('hurt'); cam.shake = 6; if (P.hp <= 0) return respawn();
   Object.assign(P, { x: P.safe.x, y: P.safe.y, vx: 0, vy: 0, rope: null }); P.hist = []; resetRides();
 }
-function defeat(e) { e.dead = 1; run.foes++; run.waffles++; Snd.sfx('pop'); petals(e.x, e.y - 18, 20, 3, [...A.petal, '#fffdf0', '#e6dcd8']); say('+50', e.x, e.y - 34); parts.push({ img: A.waffle[0], x: e.x, y: e.y - 20, vx: 0, vy: -2.2, life: 26, gr: .06 }); freeze = 3; }
+function defeat(e) { e.dead = 1; run.foes++; run.waffles++; Snd.sfx('pop'); Pad.feel('pop'); petals(e.x, e.y - 18, 20, 3, [...A.petal, '#fffdf0', '#e6dcd8']); say('+50', e.x, e.y - 34); parts.push({ img: A.waffle[0], x: e.x, y: e.y - 20, vx: 0, vy: -2.2, life: 26, gr: .06 }); freeze = 3; }
 function dmg(e, n) {
-  if (e.t === 'boss') { if (e.inv || e.st === 'wait' || e.st === 'dead') return; e.hp -= e.st === 'tired' ? n + 1 : n; e.inv = 34; Snd.sfx('boss'); cam.shake = 5; petals(e.x, e.y - 30, 12, 3); if (e.hp <= 0) { e.st = 'dead'; e.n = 0; e.hp = 0; Snd.play(''); Snd.sfx('win'); shots = []; } return; }
+  if (e.t === 'boss') { if (e.inv || e.st === 'wait' || e.st === 'dead') return; e.hp -= e.st === 'tired' ? n + 1 : n; e.inv = 34; Snd.sfx('boss'); Pad.feel('boss'); cam.shake = 5; petals(e.x, e.y - 30, 12, 3); if (e.hp <= 0) { e.st = 'dead'; e.n = 0; e.hp = 0; Snd.play(''); Snd.sfx('win'); Pad.feel('win'); shots = []; } return; }
   e.hp -= n; e.fl = 6; if (e.hp <= 0) defeat(e); else Snd.sfx('boss');
 }
 function player() {
   const p = P; if (p.inv) p.inv--; if (p.cd) p.cd--; if (p.boost) p.boost--; if (p.actT) p.actT--; p.sq = (p.sq || 0) * .8;
   const dir = inp.r - inp.l; if (dir) p.f = dir;
   if (p.rope) {
-    const r = p.rope, a = r.a; p.x = r.ex; p.y = r.ey + 36; p.vx = 0; p.g = 0; if (hit.jump) { hit.jump = 0; p.rope = null; p.ropeCd = 26; p.vy = -4.8; p.vx = clamp(r.av * r.len * 1.1, -2.6, 2.6) + dir * .5; p.jumped = 0; p.air = 1; Snd.sfx('jump'); }
+    const r = p.rope, a = r.a; p.x = r.ex; p.y = r.ey + 36; p.vx = 0; p.g = 0; if (hit.jump) { hit.jump = 0; p.rope = null; p.ropeCd = 26; p.vy = -4.8; p.vx = clamp(r.av * r.len * 1.1, -2.6, 2.6) + dir * .5; p.jumped = 0; p.air = 1; Snd.sfx('jump'); Pad.feel('jump'); }
   } else {
     const max = p.cart ? 2.7 : p.boost ? 2.75 : 1.95;
     if (p.cart) { p.vx = max; p.f = 1; } else if (dir) p.vx += clamp(dir * max - p.vx, -.2, .2); else p.vx *= p.g ? .78 : .93; if (Math.abs(p.vx) < .05) p.vx = 0;
     if (p.g) p.coy = 7; else if (p.coy) p.coy--;
-    if (hit.jump && p.coy) { hit.jump = 0; p.coy = 0; p.vy = -5.9; p.jumped = 1; p.lift = null; p.sq = -.22; Snd.sfx('jump'); for (let i = 0; i < 4; i++) parts.push({ x: p.x + rnd(-5, 5), y: p.y, vx: rnd(-1, 1), vy: -rnd(0, .5), c: '#ffe8c8', life: 14, s: 2, gr: 0 }); }
+    if (hit.jump && p.coy) { hit.jump = 0; p.coy = 0; p.vy = -5.9; p.jumped = 1; p.lift = null; p.sq = -.22; Snd.sfx('jump'); Pad.feel('jump'); for (let i = 0; i < 4; i++) parts.push({ x: p.x + rnd(-5, 5), y: p.y, vx: rnd(-1, 1), vy: -rnd(0, .5), c: '#ffe8c8', life: 14, s: 2, gr: 0 }); }
     if (p.jumped && !inp.jump && p.vy < -2.4) p.vy = -2.4; p.vy = Math.min(p.vy + .28, 6.2); if (p.vy > 0) p.jumped = 0;
     const was = p.g, vy = p.vy, py = p.y; if (p.lift) { p.x += p.lift.dx; if (!solid(p.x, p.y - 10)) p.y = p.lift.y; }
     const blocked = move(p, p.w, p.h); if (blocked) { if (p.cart && p.y < L.H * TS - 8 && !solid(p.x + 10, p.y - 18)) { p.y -= 18; p.x += 3; } else p.vx = 0; }
     p.lift = null; if (p.vy >= 0) for (const e of L.ents) if ((e.t === 'lift' || e.t === 'raft' || e.t === 'crumb' && e.n < 46) && Math.abs(p.x - e.x) < (e.t === 'raft' ? 38 : 29) && py <= e.y - Math.min(e.dy, 0) + 4 && p.y >= e.y - 3) { p.lift = e; p.y = e.y; p.vy = 0; p.g = 1; break; }
-    if (p.g && !was && vy > 3) { p.sq = .2; for (let i = 0; i < 5; i++) parts.push({ x: p.x + rnd(-7, 7), y: p.y, vx: rnd(-1, 1), vy: -rnd(0, .6), c: '#ffe8c8', life: 14, s: 2, gr: 0 }); }
+    if (p.g && p.cart && tick % 7 === 0) Pad.feel('roll'); if (p.lift && p.lift.t === 'raft' && p.lift.dx && tick % 46 === 0) Pad.feel('river');
+    if (p.g && !was && vy > 3) { p.sq = .2; Pad.feel('land'); for (let i = 0; i < 5; i++) parts.push({ x: p.x + rnd(-7, 7), y: p.y, vx: rnd(-1, 1), vy: -rnd(0, .6), c: '#ffe8c8', life: 14, s: 2, gr: 0 }); }
     if (p.g && !p.lift) { let ok = 1; for (let k = p.cart ? 0 : -1; k < (p.cart ? 7 : 2); k++) { let any = 0; for (let r = -1; r < 2; r++) if (tile(Math.floor(p.x / TS) + k, Math.floor(p.y / TS) + r)) any = 1; if (!any) ok = 0; } if (ok && !L.ents.some(e => (e.t === 'cactus' || e.t === 'geyser') && Math.abs(e.x - p.x) < 28)) p.safe = { x: p.x, y: p.y }; }
   }
   if (L.lock) p.x = Math.max(p.x, L.arena * TS + 12); p.x = clamp(p.x, 8, L.px - 8);
-  if (hit.note && !p.cd) { hit.note = 0; p.cd = 20; p.act = 'strum'; p.actT = 18; Snd.sfx('note'); for (let i = 0; i < 2; i++) shots.push({ k: 'note', x: p.x + p.f * 12, y: p.y - 14 - i * 9, vx: p.f * 3.7 + p.vx * .4, vy: 0, life: 32, ph: i * 3, c: Math.floor(Math.random() * 3) }); }
-  if (hit.toss && !p.cd) { hit.toss = 0; if (run.waffles > 0) { run.waffles--; p.cd = 15; p.act = 'throw'; p.actT = 14; Snd.sfx('toss'); shots.push({ k: 'waffle', x: p.x + p.f * 10, y: p.y - 22, vx: p.f * 4.6 + p.vx * .4, vy: -1.5, life: 80 }); } else { say('NO WAFFLES!', p.x, p.y - 44, '#ff94b8'); p.cd = 20; } }
-  if (L.syrup && p.y > L.syrup + 24) { petals(p.x, L.syrup, 26, 3.4, ['#f09028', '#ffc058', '#a85414']); Snd.sfx('bounce'); fell(); } else if (p.y > L.H * TS + 30) fell();
+  if (hit.note && !p.cd) { hit.note = 0; p.cd = 20; p.act = 'strum'; p.actT = 18; Snd.sfx('note'); Pad.feel('strum'); for (let i = 0; i < 2; i++) shots.push({ k: 'note', x: p.x + p.f * 12, y: p.y - 14 - i * 9, vx: p.f * 3.7 + p.vx * .4, vy: 0, life: 32, ph: i * 3, c: Math.floor(Math.random() * 3) }); }
+  if (hit.toss && !p.cd) { hit.toss = 0; if (run.waffles > 0) { run.waffles--; p.cd = 15; p.act = 'throw'; p.actT = 14; Snd.sfx('toss'); Pad.feel('toss'); shots.push({ k: 'waffle', x: p.x + p.f * 10, y: p.y - 22, vx: p.f * 4.6 + p.vx * .4, vy: -1.5, life: 80 }); } else { say('NO WAFFLES!', p.x, p.y - 44, '#ff94b8'); p.cd = 20; } }
+  if (L.syrup && p.y > L.syrup + 24) { petals(p.x, L.syrup, 26, 3.4, ['#f09028', '#ffc058', '#a85414']); Snd.sfx('bounce'); fell(); Pad.feel('splash'); } else if (p.y > L.H * TS + 30) fell();
   p.an += Math.abs(p.vx) * .105; p.hist.unshift({ x: p.x, y: p.y, g: p.g, f: p.f }); if (p.hist.length > 26) p.hist.pop();
   if (p.boost && tick % 3 === 0) parts.push({ x: p.x - p.f * 6, y: p.y - rnd(4, 26), vx: 0, vy: -.2, c: tick % 2 ? '#ffb030' : '#ffe890', life: 20, s: 2, gr: 0 });
 }
-function collect(e, k) { e.dead = 1; Snd.sfx(k); petals(e.x, e.y, 5, 1.5, ['#fff6b0', '#ffd23c']); }
+function collect(e, k) { e.dead = 1; Snd.sfx(k); Pad.feel(k); petals(e.x, e.y, 5, 1.5, ['#fff6b0', '#ffd23c']); }
 function entities() {
   const p = P, px = p.x, py = p.y - 14;
   for (const e of L.ents) {
@@ -132,18 +136,18 @@ function entities() {
       case 'waffle': case 'gold': { const d = Math.hypot(px - e.x, py - e.y); if (p.roo && e.t === 'waffle' && d < 58) { e.x += (px - e.x) * .16; e.y += (py - e.y) * .16; } if (d < (e.t === 'gold' ? 24 : 19)) { if (e.t === 'gold') { run.gold++; L.golds++; say('GOLDEN WAFFLE!', e.x, e.y - 14); } else run.waffles++; collect(e, e.t); } break; }
       case 'heart': if (Math.hypot(px - e.x, py - e.y) < 20) { p.hp = Math.min(4, p.hp + 1); collect(e, 'heart'); } break;
       case 'syrup': if (Math.hypot(px - e.x, py - e.y) < 22) { p.boost = 420; say('SYRUP POWER!', e.x, e.y - 20); collect(e, 'syrup'); } break;
-      case 'rooney': if (dx < 20 && Math.abs(p.y - e.y) < 40) { e.dead = 1; p.roo = 1; p.hp = 4; p.cp = { x: e.x, y: e.y }; say('ROONEY! CHECKPOINT!', e.x, e.y - 44); Snd.sfx('bark'); petals(e.x, e.y - 14, 16, 2.4); } break;
-      case 'bounce': if (e.sq) e.sq--; if (p.vy > 0 && dx < 22 && p.y > e.y - 19 && p.y < e.y + 4 && !p.rope) { p.vy = -8.7; p.jumped = 0; p.g = 0; p.coy = 0; e.sq = 10; p.sq = -.3; Snd.sfx('bounce'); petals(e.x, e.y - 18, 8); } break;
+      case 'rooney': if (dx < 20 && Math.abs(p.y - e.y) < 40) { e.dead = 1; p.roo = 1; p.hp = 4; p.cp = { x: e.x, y: e.y }; say('ROONEY! CHECKPOINT!', e.x, e.y - 44); Snd.sfx('bark'); Pad.feel('bark'); petals(e.x, e.y - 14, 16, 2.4); } break;
+      case 'bounce': if (e.sq) e.sq--; if (p.vy > 0 && dx < 22 && p.y > e.y - 19 && p.y < e.y + 4 && !p.rope) { p.vy = -8.7; p.jumped = 0; p.g = 0; p.coy = 0; e.sq = 10; p.sq = -.3; Snd.sfx('bounce'); Pad.feel('bounce'); petals(e.x, e.y - 18, 8); } break;
       case 'cactus': if (touchE(5, 13)) hurt(1, Math.sign(px - e.x) || -1); break;
       case 'lift': { const ox = e.x, oy = e.y, a = L.t * e.sp; e.x = e.x0 + Math.sin(a) * e.ax; e.y = e.y0 + Math.sin(a) * e.ay; e.dx = e.x - ox; e.dy = e.y - oy; break; }
-      case 'crumb': if (p.lift === e || e.n) { e.n++; if (e.n === 20) Snd.sfx('tick'); if (e.n === 46) { Snd.sfx('toss'); petals(e.x, e.y + 6, 12, 2, ['#e8a43c', '#ffd88a', '#a85c14']); if (p.lift === e) p.lift = null; } if (e.n > 46) { e.vy += .25; e.y += e.vy; } if (e.n > 190) { e.n = 0; e.vy = 0; e.y = e.y0; } } break;
+      case 'crumb': if (p.lift === e || e.n) { e.n++; if (e.n === 20) { Snd.sfx('tick'); if (p.lift === e) Pad.feel('crack'); } if (e.n === 46) { Snd.sfx('toss'); petals(e.x, e.y + 6, 12, 2, ['#e8a43c', '#ffd88a', '#a85c14']); if (p.lift === e) p.lift = null; } if (e.n > 46) { e.vy += .25; e.y += e.vy; } if (e.n > 190) { e.n = 0; e.vy = 0; e.y = e.y0; } } break;
       case 'raft': if (p.lift === e && !e.n) { e.n = 1; say('ALL ABOARD THE WAFFLE RAFT!', p.x, p.y - 48); Snd.sfx('win'); } e.dx = 0; if (e.n && e.x < e.xe) { e.dx = .95; e.x += e.dx; if (tick % 5 === 0) parts.push({ x: e.x - 34, y: e.y + 8, vx: -.6, vy: -rnd(.3, 1), c: '#ffc058', life: 22, s: 2, gr: .05 }); } break;
-      case 'geyser': { const t = e.k = (L.t + e.off) % 180; if (t === 122 && dx < 160) Snd.sfx('bounce'); if (t > 92 && t < 124 && tick % 4 === 0) parts.push({ x: e.x + rnd(-6, 6), y: e.y - 8, vx: 0, vy: -rnd(.6, 1.6), c: '#ffc058', life: 20, s: 2, gr: .04 }); if (t > 124 && t < 172 && dx < 11 && p.y > e.y - 66 && p.y - 26 < e.y) hurt(1, Math.sign(px - e.x) || -1); break; }
+      case 'geyser': { const t = e.k = (L.t + e.off) % 180; if (t === 122 && dx < 160) { Snd.sfx('bounce'); Pad.feel('geyser'); } if (t > 92 && t < 124 && tick % 4 === 0) parts.push({ x: e.x + rnd(-6, 6), y: e.y - 8, vx: 0, vy: -rnd(.6, 1.6), c: '#ffc058', life: 20, s: 2, gr: .04 }); if (t > 124 && t < 172 && dx < 11 && p.y > e.y - 66 && p.y - 26 < e.y) hurt(1, Math.sign(px - e.x) || -1); break; }
       case 'iron': if (e.y >= e.y0) { e.f = px > e.x ? 1 : -1; if (dx < 170 && --e.cd <= 0) { e.cd = 64; e.vy = -4.4; e.vx = e.f * 1.15; e.y -= 1; } } else { e.vy += .24; e.y += e.vy; e.x = clamp(e.x + e.vx, e.x0 - 38, e.x0 + 38); if (e.y >= e.y0) { e.y = e.y0; if (dx < 150) Snd.sfx('tick'); petals(e.x, e.y, 4, 1.2, ['#b8f080', '#ffe8c8']); } } foe(e, 12, 26); break;
-      case 'rope': { const a0 = e.a || 0; e.a = Math.sin(L.t * .037) * .92; e.av = e.a - a0; e.ex = e.x + Math.sin(e.a) * e.len; e.ey = e.y + Math.cos(e.a) * e.len; if (p.ropeCd) p.ropeCd--; else if (!p.rope && !p.g) for (const q of [1, .85, .7]) if (Math.hypot(e.x + Math.sin(e.a) * e.len * q - px, e.y + Math.cos(e.a) * e.len * q - (p.y - 28)) < 17) { p.rope = e; Snd.sfx('toss'); break; } break; }
-      case 'cart': if (!e.used && dx < 16 && Math.abs(p.y - e.y) < 26) { e.used = 1; p.cart = 1; p.cp = { x: e.x - 30, y: e.y }; say('HOLD ON! JUMP THE GAPS!', p.x + 30, p.y - 50); Snd.sfx('win'); } break;
+      case 'rope': { const a0 = e.a || 0; e.a = Math.sin(L.t * .037) * .92; e.av = e.a - a0; e.ex = e.x + Math.sin(e.a) * e.len; e.ey = e.y + Math.cos(e.a) * e.len; if (p.ropeCd) p.ropeCd--; else if (!p.rope && !p.g) for (const q of [1, .85, .7]) if (Math.hypot(e.x + Math.sin(e.a) * e.len * q - px, e.y + Math.cos(e.a) * e.len * q - (p.y - 28)) < 17) { p.rope = e; Snd.sfx('toss'); Pad.feel('rope'); break; } break; }
+      case 'cart': if (!e.used && dx < 16 && Math.abs(p.y - e.y) < 26) { e.used = 1; p.cart = 1; p.cp = { x: e.x - 30, y: e.y }; say('HOLD ON! JUMP THE GAPS!', p.x + 30, p.y - 50); Snd.sfx('win'); Pad.feel('win'); } break;
       case 'cartend': if (p.cart && p.x > e.x) { p.cart = 0; p.vx = 2; p.vy = -3.4; p.cp = { x: e.x + 14, y: e.y }; petals(p.x, p.y - 10, 20, 3); Snd.sfx('pop'); e.show = 1; } break;
-      case 'gate': if (p.x > e.x - 4 && Math.abs(p.y - e.y) < 90) { setState('clear'); clearT = 0; Snd.play(''); Snd.sfx('win'); } break;
+      case 'gate': if (p.x > e.x - 4 && Math.abs(p.y - e.y) < 90) { setState('clear'); clearT = 0; Snd.play(''); Snd.sfx('win'); Pad.feel('win'); } break;
       case 'skel': { e.x += e.f * .55; const c = Math.floor((e.x + e.f * 9) / TS), r = Math.floor(e.y / TS); if (!tile(c, r) || tile(c, r - 1) === 1 || L.ents.some(q => q.t === 'cactus' && Math.abs(q.x - e.x - e.f * 12) < 8)) e.f *= -1; foe(e, 8, 30); break; }
       case 'bat': e.x = e.x0 + Math.sin(e.ph * .7) * 34; e.f = Math.cos(e.ph * .7) > 0 ? 1 : -1; e.y = e.y0 + Math.sin(e.ph * 1.6) * 14; foe(e, 9, 14); break;
       case 'ghost': { const d = Math.hypot(px - e.x, py - e.y); if (d < 150) { e.x += clamp((px - e.x) * .02, -.62, .62); e.y += clamp((py + 12 - e.y) * .02, -.45, .45); } else e.y += Math.sin(e.ph) * .3; e.f = px > e.x ? 1 : -1; foe(e, 9, 24); break; }
@@ -164,11 +168,11 @@ function bossAI(e) {
   if (e.st === 'dead') { if (e.n % 9 === 0) petals(e.x + rnd(-18, 18), e.y - rnd(8, 44), 14, 3); if (e.n > 110) { e.dead = 1; go(() => tell(OUTRO, 'city', 'title', () => go(ending))); } return; }
   if (e.st !== 'dash') e.f = P.x > e.x ? 1 : -1;
   if (e.st === 'throw') { const gap = fast ? 26 : 40, k = fast ? 4 : 3; if (e.n % gap === 0 && e.n / gap <= k) { e.arm = 14; Snd.sfx('toss'); const T = 50; shots.push({ k: 'bone', bad: 1, x: e.x + e.f * 14, y: e.y - 40, vx: clamp((P.x - e.x) / T, -4.2, 4.2) + rnd(-.3, .3), vy: -3.2, life: 140 }); } if (e.n > gap * k + 26) { e.st = Math.random() < .5 ? 'tele' : 'hop'; e.n = 0; e.hops = 0; } }
-  else if (e.st === 'tele') { if (e.n === 1) Snd.sfx('laugh'); e.shk = 1; if (e.n > 34) { e.shk = 0; e.st = 'dash'; e.n = 0; e.f = P.x > e.x ? 1 : -1; } }
-  else if (e.st === 'dash') { e.x += e.f * (fast ? 3.6 : 3); if (tick % 4 === 0) parts.push({ x: e.x - e.f * 14, y: e.y, vx: -e.f, vy: -.6, c: '#ffe8c8', life: 18, s: 3, gr: 0 }); if (e.x < aL || e.x > aR) { e.x = clamp(e.x, aL, aR); cam.shake = 8; Snd.sfx('boss'); e.st = 'tired'; e.n = 0; } }
+  else if (e.st === 'tele') { if (e.n === 1) { Snd.sfx('laugh'); Pad.feel('laugh'); } e.shk = 1; if (e.n > 34) { e.shk = 0; e.st = 'dash'; e.n = 0; e.f = P.x > e.x ? 1 : -1; } }
+  else if (e.st === 'dash') { e.x += e.f * (fast ? 3.6 : 3); if (tick % 4 === 0) parts.push({ x: e.x - e.f * 14, y: e.y, vx: -e.f, vy: -.6, c: '#ffe8c8', life: 18, s: 3, gr: 0 }); if (e.x < aL || e.x > aR) { e.x = clamp(e.x, aL, aR); cam.shake = 8; Snd.sfx('boss'); Pad.feel('boss'); e.st = 'tired'; e.n = 0; } }
   else if (e.st === 'hop') { if (e.y >= e.y0 && e.n > 16) { if (e.hops++ >= 3) { e.st = 'tired'; e.n = 0; } else { e.vy = -5.8; e.vx = clamp((P.x - e.x) / 42, -2.8, 2.8); e.n = 0; e.y -= 1; Snd.sfx('jump'); } } }
   else if (e.st === 'tired') { if (e.n === 1) for (let i = 0; i < 3; i++) L.ents.push({ t: 'waffle', x: clamp(e.x + (i - 1) * 24 - e.f * 40, aL, aR), y: e.y - 14, ph: i, f: 1 }); if (e.n > (fast ? 80 : 115)) { e.st = 'throw'; e.n = 0; } }
-  if (e.y < e.y0) { e.x = clamp(e.x + e.vx, aL, aR); e.vy += .28; e.y += e.vy; if (e.y >= e.y0) { e.y = e.y0; e.n = 0; cam.shake = 6; Snd.sfx('boss'); petals(e.x, e.y, 10, 2.4, ['#ffe8c8', '#ffb428']); } }
+  if (e.y < e.y0) { e.x = clamp(e.x + e.vx, aL, aR); e.vy += .28; e.y += e.vy; if (e.y >= e.y0) { e.y = e.y0; e.n = 0; cam.shake = 6; Snd.sfx('boss'); Pad.feel('quake'); petals(e.x, e.y, 10, 2.4, ['#ffe8c8', '#ffb428']); } }
   if (e.arm) e.arm--;
   if (Math.abs(P.x - e.x) < 21 && P.y > e.y - 46 && P.y - 26 < e.y) { if (P.vy > .4 && P.y < e.y - 24) { P.vy = -5.4; P.vx = (Math.sign(P.x - e.x) || 1) * 2; P.jumped = 0; dmg(e, 2); } else if (e.st !== 'tired' && !e.inv) hurt(1, Math.sign(P.x - e.x) || 1); }
 }
@@ -187,13 +191,24 @@ function step() {
   tick++; if (fadeCb) { fade += 1; if (fade > 22) { const c = fadeCb; fadeCb = null; fade = 22; c(); for (const k in hit) hit[k] = 0; } } else if (fade > 0) fade--;
   const ok = hit.ok && !fadeCb && fade < 8;
   if (state === 'play') { if (freeze) { freeze--; return; } L.t++; run.frames++; player(); entities(); if (state === 'play') projectiles(); ptick(); camera(); }
-  else if (state === 'title') { ptick(); if (ok) { Snd.sfx('sel'); newRun(); go(() => tell(INTRO, 'roof', 'title', () => go(() => startLevel(0)))); } }
-  else if (state === 'story') { story.t++; const pg = story.pages[story.i]; if (story.t < pg.t.length * 1.4 && story.t % 4 === 0) Snd.sfx('tick'); if (story.t === 1 && pg.who === 'Don Bandito') Snd.sfx('laugh'); if (story.t === 1 && pg.who === 'Rooney') Snd.sfx('bark'); if (ok && story.t > 8) { if (story.t < pg.t.length * 1.4) story.t = 9999; else if (++story.i >= story.pages.length) { story.i--; const c = story.cb; story.cb = () => { }; Snd.sfx('sel'); c(); } else story.t = 0; } }
+  else if (state === 'title') { ptick(); if (++titleT % 1800 === 0) Board.load(); if (ok) { Snd.sfx('sel'); Pad.feel('sel'); newRun(); go(() => tell(INTRO, 'roof', 'title', () => go(() => startLevel(0)))); } }
+  else if (state === 'story') { story.t++; const pg = story.pages[story.i]; if (story.t < pg.t.length * 1.4 && story.t % 4 === 0) Snd.sfx('tick'); if (story.t === 1 && pg.who === 'Don Bandito') { Snd.sfx('laugh'); Pad.feel('laugh'); } if (story.t === 1 && pg.who === 'Rooney') { Snd.sfx('bark'); Pad.feel('bark'); } if (ok && story.t > 8) { if (story.t < pg.t.length * 1.4) story.t = 9999; else if (++story.i >= story.pages.length) { story.i--; const c = story.cb; story.cb = () => { }; Snd.sfx('sel'); c(); } else story.t = 0; } }
   else if (state === 'clear') { clearT++; ptick(); P.an += .1; if (clearT % 14 === 0) petals(P.x + rnd(-50, 50), P.y - rnd(20, 80), 10, 2.4); if (ok && clearT > 70) { const n = lvl + 1; go(() => tell(MID[n], LEVELS[n]().theme, 'title', () => go(() => startLevel(n)))); } }
-  else if (state === 'end') { endT++; ptick(); if (endT % 34 === 0) { const x = rnd(20, VW - 20), y = rnd(16, VH * .5), c = [A.petal, ['#6cf0e0', '#fff', '#1fa39c'], ['#ff94b8', '#fff', '#e8408c'], ['#a860c0', '#ffe070']][endT / 34 & 3]; petals(x, y, 34, 2.8, c); } if (ok && endT > 150) go(title); }
+  else if (state === 'end') { endT++; ptick(); if (endT % 34 === 0) { const x = rnd(20, VW - 20), y = rnd(16, VH * .5), c = [A.petal, ['#6cf0e0', '#fff', '#1fa39c'], ['#ff94b8', '#fff', '#e8408c'], ['#a860c0', '#ffe070']][endT / 34 & 3]; petals(x, y, 34, 2.8, c); Pad.feel('firework'); } if (!Board.on) { if (ok && endT > 150) go(title); } else if (endT === 340 && !run.asked) askName(); else if (ok && endT > 150 && !asking) { if (!run.asked) askName(); else if (endBoard) go(title); } }
   for (const k in hit) if (hit[k]) hit[k]--;
 }
-function ending() { setState('end'); endT = 0; parts = []; Snd.play('party'); run.score = score(); run.best = !run.test && run.score > best; if (run.best) { best = run.score; try { localStorage.setItem('nolan-best', best); } catch (e) { } } }
+const speed = () => Math.max(0, 600 - Math.floor(run.frames / 60)) * 5; // 5 points for each second under ten minutes
+function askName() { run.asked = asking = true; Board.load(); $('fs').textContent = run.score.toLocaleString('en-US'); $('fb').textContent = run.test ? 'Test run: this score will not be saved' : 'Includes ' + run.bonus.toLocaleString('en-US') + ' speed bonus'; $('fn').value = Board.name(); $('fl').textContent = Pad.used ? 'D-pad: up/down picks a letter, right adds, left deletes. A saves' : 'First name or nickname for the leaderboard'; $('form').hidden = false; if (!touch) $('fn').focus(); }
+function closeForm() { if (!asking) return; asking = false; $('form').hidden = true; $('fn').blur(); for (const k in inp) inp[k] = 0; for (const k in hit) hit[k] = 0; setTimeout(resize, 350); }
+$('form').addEventListener('submit', e => { e.preventDefault(); const n = Board.clean($('fn').value); if (!n) { $('fn').value = ''; $('fn').focus(); return; } Snd.init(); Snd.sfx('gold'); Board.submit(n, run.score, run.test); closeForm(); endBoard = true; });
+$('skip').onclick = () => { Board.mine = null; closeForm(); endBoard = true; };
+function drawBoard(y) {
+  const rh = VH > 240 ? 12 : 10, w = Math.min(216, VW - 24), x = Math.round((VW - w) / 2), R = Board.rows, my = R.findIndex(r => r.id === Board.mine), extra = my > 9, h = 32 + rh * (extra ? 11 : 10); box(x, y, w, h);
+  text(g, 'WAFFLE CHAMPIONS', VW / 2, y + 10, '#fff6b0,#ffb428,#ff7a30', 1, 1); if (Board.note) text(g, Board.note, VW / 2, y + h + 8, '#ff94b8', 1, 1);
+  const row = (i, k) => { const r = R[i], yy = y + 24 + k * rh, me = i === my, c = me ? (tick & 8 ? '#ffffff' : '#6cf0e0') : ['#ffe070', '#dce4f4', '#f0a868'][i] || '#c8b0f0'; text(g, i + 1, x + 32, yy, c, 1, 2); text(g, r ? r.name : '---', x + 44, yy, r ? c : '#5c3a80'); if (r) text(g, r.score, x + w - 16, yy, c, 1, 2); };
+  for (let i = 0; i < 10; i++) row(i, i); if (extra) row(my, 10);
+}
+function ending() { setState('end'); endT = 0; endBoard = false; Board.mine = null; Board.note = ''; parts = []; Snd.play('party'); run.bonus = speed(); run.score = score() + run.bonus; run.best = !run.test && run.score > best; if (run.best) { best = run.score; try { localStorage.setItem('nolan-best', best); } catch (e) { } } }
 function camera() {
   const look = P.cart ? VW * .22 : P.f * 22; cam.lx = (cam.lx || 0) + (look - (cam.lx || 0)) * .04; let tx = P.x - VW / 2 + cam.lx; const min = L.lock ? Math.max(0, Math.min(L.arena * TS, L.px - TS - VW)) : 0;
   cam.x += (clamp(tx, min, Math.max(min, L.px - VW)) - cam.x) * .16; const ty = clamp(P.y - VH * (VH > 240 ? .62 : .6), 0, L.H * TS - VH); cam.y += (ty - cam.y) * (P.vy > 4 ? .2 : .08); if (cam.shake) cam.shake--;
@@ -265,7 +280,7 @@ function hud() {
   for (let i = 0; i < 3; i++) { g.globalAlpha = i < L.golds ? 1 : .25; g.drawImage(A.gold[0], 80 + i * 16, 6, 16, 16); } g.globalAlpha = 1;
   if (P.boost) { g.fillStyle = '#1c0f2a'; g.fillRect(6, 42, 62, 6); g.fillStyle = '#ffb030'; g.fillRect(7, 43, P.boost / 7, 4); }
   if (L.t < 170) { const y = VH * .3, a = Math.min(1, L.t / 14, (170 - L.t) / 14), o = (1 - a) * VW; text(g, 'STAGE ' + (lvl + 1), VW / 2 - o, y - 16, '#6cf0e0', 1, 1); text(g, L.name, VW / 2 + o, y, '#fff6b0,#ffb428,#ff7a30', 2, 1); text(g, L.sub, VW / 2 - o, y + 24, '#ffffff', 1, 1); }
-  else if (lvl === 0 && L.t < 620) { const a = touch ? ['GRAB WAFFLES! BOP, STRUM OR', 'TOSS AT SPOOKY SKELETONS'] : ['ARROWS: MOVE   SPACE: JUMP', 'X: MUSIC NOTES   C: TOSS WAFFLE']; a.forEach((s, i) => text(g, s, VW / 2, 58 + i * 12, '#ffffff', 1, 1)); }
+  else if (lvl === 0 && L.t < 620) { const a = Pad.used ? ['A: JUMP   X: MUSIC NOTES', 'Y: TOSS WAFFLE   START: PAUSE'] : touch ? ['GRAB WAFFLES! BOP, STRUM OR', 'TOSS AT SPOOKY SKELETONS'] : ['ARROWS: MOVE   SPACE: JUMP', 'X: MUSIC NOTES   C: TOSS WAFFLE']; a.forEach((s, i) => text(g, s, VW / 2, 58 + i * 12, '#ffffff', 1, 1)); }
   if (boss && L.lock && !boss.dead) { const w = Math.min(160, VW - 90), x = VW - w - 10, y = document.body.classList.contains('port') || touch ? 42 : 30; text(g, 'DON BANDITO', x, y, '#ff94b8'); g.fillStyle = '#1c0f2a'; g.fillRect(x - 1, y + 10, w + 2, 8); g.fillStyle = '#e8408c'; g.fillRect(x, y + 11, w * boss.hp / boss.max, 6); g.fillStyle = '#ff94b8'; g.fillRect(x, y + 11, w * boss.hp / boss.max, 2); }
 }
 function strip(th, y, cx = 0) { const S = A.tiles[th][0]; for (let x = -(Math.floor(cx) % 16); x < VW; x += 16) { img(S.top[0], x, y); for (let q = y + 16, k = 0; q < VH; q += 16, k++) img(S.mid[hash(Math.floor((x + cx) / 16), k) > .8 ? 2 : 0], x, q); } }
@@ -274,8 +289,9 @@ function drawTitle() {
   const cx = tick * 1.2, gy = VH - 46; backdrop('roof', cx, 0); picado(cx, -7, .7); strip('roof', gy, cx); const m = VW / 2, f = c => c[Math.floor(tick / 5) % c.length];
   for (let k = Math.floor(cx / 230); k * 230 < cx + VW + 60; k++) { glows = []; deco({ k: 'lamp', c: k + 3, x: k * 230 + 90 - cx, y: gy }); g.globalCompositeOperation = 'lighter'; for (const [c, x, y] of glows) img(c, x - 40, y - 40); g.globalCompositeOperation = 'source-over'; }
   spDraw(A.boss.run[Math.floor(tick / 5) % 6], m + 78, gy, 1); img(A.wbig, m + 106, gy - 62 + Math.sin(tick * .1) * 3); spDraw(f(A.rooney.run), m - 2, gy, 1); spDraw(f(A.nolan.run), m - 56, gy, 1); for (let i = 0; i < 3; i++) img(A.waffle[(tick >> 3) + i & 3], m + 28 + i * 9, gy - 26 - Math.abs(Math.sin(tick * .06 + i)) * 18);
+  if (Board.on && Board.rows.length && titleT % 960 > 540) { drawBoard(VH > 240 ? 24 : 5); if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO START' : touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 16, '#ffffff', 1, 1); return; }
   const y = Math.max(24, VH * .1) + Math.sin(tick * .03) * 2; text(g, 'NOLAN', m, y, '#fffbd0,#ffe070,#ffb428,#ff7a30,#e8408c', 5, 1); text(g, 'AND THE NIGHT OF A', m, y + 43, '#ffffff', 1, 1); text(g, 'THOUSAND WAFFLES', m, y + 55, '#fff0a0,#f7b52c,#e07818', 2, 1);
-  if (tick % 60 < 42) text(g, touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 16, '#ffffff', 1, 1); if (best) text(g, 'BEST ' + best, m, VH - 12, '#ffffff', 1, 1);
+  if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO START' : touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 16, '#ffffff', 1, 1); if (Pad.used && !Snd.live) text(g, 'CLICK THE SCREEN ONCE FOR SOUND', m, VH - 12, '#6cf0e0', 1, 1); else if (best) text(g, 'BEST ' + best, m, VH - 12, '#ffffff', 1, 1);
 }
 function drawStory() {
   const pg = story.pages[story.i], n = Math.floor((VW - 32) / 6), lines = wrap(pg.t, n), bh = Math.max(52, 26 + lines.length * 11 + (pg.who ? 6 : 0)), by = VH - bh - 10, gy = by - 14, m = VW / 2, f = tick >> 3; backdrop(story.theme, tick * .15, 0); if (story.theme === 'roof' || story.theme === 'city') picado(tick * .1, 8, 1); strip(story.theme, gy);
@@ -289,21 +305,22 @@ function drawStory() {
   else if (pg.a === 'sorry') { const last = story.i === 2; spDraw(idle, m - 40, gy - talk('Nolan'), 1); spDraw(R.sit[f & 3], m - 82, gy, 1); spDraw(last ? B.happy[f & 1] : B.sad[0], m + 36, gy, -1); img(A.guitar, last ? m - 14 : m + 68, last ? gy - 58 + Math.sin(tick * .07) * 3 : gy - 32); }
   box(8, by, VW - 16, bh); let y = by + 12; if (pg.who) { text(g, pg.who, 18, y, '#6cf0e0'); y += 13; } let k = Math.floor(story.t / 1.4); for (const l of lines) { if (k > 0) text(g, l.slice(0, k), 18, y, '#ffffff'); k -= l.length; y += 11; } if (story.t > pg.t.length * 1.4 && tick % 40 < 26) img(A.waffle[0], VW - 32, by + bh - 20);
 }
-function drawClear() { const w = 204, x = (VW - w) / 2, y = Math.max(6, VH / 2 - 88 + Math.max(0, 40 - clearT) * -5); box(x, y, w, 92); text(g, 'STAGE CLEAR!', VW / 2, y + 12, '#fff6b0,#ffb428,#ff7a30', 2, 1); text(g, 'WAFFLES', x + 20, y + 36); text(g, run.waffles, x + w - 20, y + 36, '#ffe070', 1, 2); text(g, 'GOLDEN WAFFLES', x + 20, y + 50); text(g, L.golds + '/3', x + w - 20, y + 50, '#ffe070', 1, 2); text(g, 'SCORE', x + 20, y + 64); text(g, score(), x + w - 20, y + 64, '#ffe070', 1, 2); if (clearT > 70 && tick % 50 < 34) text(g, touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', VW / 2, y + 78, '#6cf0e0', 1, 1); }
+function drawClear() { const w = 204, x = (VW - w) / 2, y = Math.max(6, VH / 2 - 88 + Math.max(0, 40 - clearT) * -5); box(x, y, w, 92); text(g, 'STAGE CLEAR!', VW / 2, y + 12, '#fff6b0,#ffb428,#ff7a30', 2, 1); text(g, 'WAFFLES', x + 20, y + 36); text(g, run.waffles, x + w - 20, y + 36, '#ffe070', 1, 2); text(g, 'GOLDEN WAFFLES', x + 20, y + 50); text(g, L.golds + '/3', x + w - 20, y + 50, '#ffe070', 1, 2); text(g, 'SCORE', x + 20, y + 64); text(g, score(), x + w - 20, y + 64, '#ffe070', 1, 2); if (clearT > 70 && tick % 50 < 34) text(g, Pad.used ? 'PRESS A TO CONTINUE' : touch ? 'TAP TO CONTINUE' : 'PRESS ENTER', VW / 2, y + 78, '#6cf0e0', 1, 1); }
 function drawEnd() {
   const gy = VH - 44, m = VW / 2, f = tick >> 3; backdrop('city', tick * .12, 0); picado(tick * .1, 0, 1); drawParts(); strip('city', gy); const hop = i => Math.abs(Math.sin(tick * .09 + i)) * 7;
   for (let i = 0; i < 4; i++) { const x = m + [-172, -132, 134, 174][i]; if (x > -20 && x < VW + 20) spDraw(A.dancer[(i + (f >> 1)) & 3], x, gy - hop(i), i < 2 ? 1 : -1); }
   img(A.stack, m - 112, gy - 82); spDraw(A.boss.happy[f & 1], m + 78, gy - hop(2), -1); spDraw(A.nolan.gold[f & 1], m, gy - hop(0), 1); spDraw(A.rooney.sit[f & 3], m + 34, gy, -1); g.globalCompositeOperation = 'lighter'; img(A.gglow, m - 34, gy - 58); img(A.gglow, m - 112, gy - 116); g.globalCompositeOperation = 'source-over';
   for (let i = 0; i < 3; i++) { const t = (tick + i * 40) % 120; g.globalAlpha = 1 - t / 120; img(A.note[i], m + 6 + Math.sin(t * .08 + i) * 14, gy - 46 - t * .6); } g.globalAlpha = 1;
+  if (endBoard) { drawBoard(VH > 240 ? 24 : 5); if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO PLAY AGAIN' : touch ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN', m, VH - 14, '#ffffff', 1, 1); return; }
   const y = VH * .07 + 8; text(g, 'HAPPY BIRTHDAY', m, y, '#ffffff,#ffe070,#ffb428', 2, 1); text(g, 'NOLAN!', m, y + 20, '#fffbd0,#ffe070,#ffb428,#ff7a30,#e8408c', 4, 1); if (endT > 50) text(g, 'YOU ROCK!', m, y + 54 + Math.sin(tick * .1) * 2, '#c8fff4,#6cf0e0,#1fa39c', 2, 1);
-  text(g, (run.best ? 'NEW BEST! ' : 'SCORE ') + run.score, m, VH - 24, '#ffe070', 1, 1); if (endT > 150 && tick % 60 < 42) text(g, touch ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN', m, VH - 12, '#ffffff', 1, 1);
+  text(g, (run.best ? 'NEW BEST! ' : 'SCORE ') + run.score, m, VH - 24, '#ffe070', 1, 1); if (endT > 150 && !asking && tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO PLAY AGAIN' : touch ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN', m, VH - 12, '#ffffff', 1, 1);
 }
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
   if (state === 'title') drawTitle(); else if (state === 'story') drawStory(); else if (state === 'end') drawEnd(); else if (L) { drawWorld(); if (state === 'play') hud(); else drawClear(); }
-  if (paused) { g.fillStyle = 'rgba(16,6,32,.65)'; g.fillRect(0, 0, VW, VH); text(g, 'PAUSED', VW / 2, VH / 2 - 16, '#ffe070', 3, 1); text(g, touch ? 'TAP TO RESUME' : 'PRESS P OR ENTER', VW / 2, VH / 2 + 16, '#fff', 1, 1); }
+  if (paused) { g.fillStyle = 'rgba(16,6,32,.65)'; g.fillRect(0, 0, VW, VH); text(g, 'PAUSED', VW / 2, VH / 2 - 16, '#ffe070', 3, 1); text(g, Pad.used ? 'PRESS A TO RESUME' : touch ? 'TAP TO RESUME' : 'PRESS P OR ENTER', VW / 2, VH / 2 + 16, '#fff', 1, 1); }
   if (fade > 0) { const k = clamp(fade / 20, 0, 1), R = Math.hypot(VW, VH) / 2 * (1 - k); g.fillStyle = '#10061c'; g.beginPath(); g.rect(0, 0, VW, VH); g.arc(VW / 2, VH / 2, Math.max(0, R), 0, 6.2832, true); g.fill('evenodd'); }
 }
 let last = 0, acc = 0;
-function loop(t) { requestAnimationFrame(loop); if (window.__manual) return; acc += Math.min(100, t - last); last = t; let n = 0; while (acc >= 16.6 && n++ < 6) { step(); acc -= 16.667; } if (n) draw(); }
+function loop(t) { requestAnimationFrame(loop); if (window.__manual) return; Pad.poll(); acc += Math.min(100, t - last); last = t; let n = 0; while (acc >= 16.6 && n++ < 6) { step(); acc -= 16.667; } if (n) draw(); }
 if (touch) document.body.classList.add('touch'); resize(); buildArt(); title(); requestAnimationFrame(loop);
