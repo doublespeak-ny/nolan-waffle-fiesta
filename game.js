@@ -20,7 +20,7 @@ const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'jum
 const press = k => { if (k in hit && !inp[k]) hit[k] = 7; inp[k] = 1; };
 addEventListener('keydown', e => {
   if (asking) return;
-  if (e.metaKey || e.ctrlKey) return; Snd.init(); if (e.shiftKey && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); if (!e.repeat) warp(+e.code[5]); return; } const k = KEY[e.code]; if (k || e.code === 'Enter') e.preventDefault(); if (e.repeat) return;
+  if (e.metaKey || e.ctrlKey) return; Snd.init(); if (e.shiftKey && /^Digit[0-6]$/.test(e.code)) { e.preventDefault(); if (!e.repeat) warp(+e.code[5]); return; } const k = KEY[e.code]; if (k || e.code === 'Enter') e.preventDefault(); if (e.repeat) return;
   if (k) press(k); if (e.code === 'Enter' || e.code === 'Space') hit.ok = 2; if (e.code === 'KeyM') mute(); if (e.code === 'KeyP' || e.code === 'Escape') pause();
 });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) inp[k] = 0; });
@@ -42,6 +42,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 const go = cb => { if (!fadeCb) { fadeCb = cb; fade = 1; } };
 function setState(s) { state = s; document.body.classList.toggle('playing', s === 'play'); }
 function title() { setState('title'); titleT = 0; Board.load(); Snd.play('title'); parts = []; shots = []; }
+function dedication() { Ofrenda.start(); setState('dedicate'); Snd.play('title'); }
 function newRun() { run = { waffles: 0, gold: 0, foes: 0, frames: 0, falls: 0 }; lvl = 0; }
 function tell(pages, theme, song, cb) { story = { pages, i: 0, t: 0, theme, cb }; setState('story'); if (song !== undefined) Snd.play(song); }
 const INTRO = [
@@ -61,9 +62,9 @@ function startLevel(n) {
   P = { x: 40, y: 17 * TS - (n === 1 ? TS : 0), vx: 0, vy: 0, w: 5, h: 26, f: 1, hp: 4, inv: 0, coy: 0, cd: 0, boost: 0, an: 0, act: 0, actT: 0, rope: null, cart: 0, roo: 0, hist: [], g: 1 };
   P.safe = { x: P.x, y: P.y }; P.cp = { x: P.x, y: P.y, cart: 0 }; cam.x = 0; cam.y = L.H * TS - VH; setState('play'); Snd.play(L.song);
 }
-// Testing shortcut: Shift+1-4 = stage, Shift+5 = boss, Shift+6 = ending. Skipped runs never save a best score.
+// Testing shortcut: Shift+1-4 = stage, Shift+5 = boss, Shift+6 = ending, Shift+0 = dedication. Skipped runs never save a best score.
 function warp(n) {
-  closeForm(); if (paused) { paused = false; Snd.sleep(false); } fade = 0; fadeCb = null; freeze = 0; for (const k in hit) hit[k] = 0; newRun(); run.test = 1; run.waffles = n > 4 ? 20 : 0; if (n === 6) return ending();
+  closeForm(); if (paused) { paused = false; Snd.sleep(false); } fade = 0; fadeCb = null; freeze = 0; for (const k in hit) hit[k] = 0; newRun(); run.test = 1; run.waffles = n > 4 ? 20 : 0; if (n === 6) return ending(); if (n === 0) return dedication();
   startLevel(Math.min(n, 4) - 1); if (n === 5) { P.x = L.arena * TS + 24; P.y = 17 * TS; P.safe = { x: P.x, y: P.y }; P.cp = { x: P.x, y: P.y, cart: 0 }; P.roo = 1; cam.x = clamp(P.x - VW / 2, 0, L.px - VW); }
 }
 const score = () => run.waffles * 10 + run.gold * 500 + run.foes * 50;
@@ -191,7 +192,8 @@ function step() {
   tick++; if (fadeCb) { fade += 1; if (fade > 22) { const c = fadeCb; fadeCb = null; fade = 22; c(); for (const k in hit) hit[k] = 0; } } else if (fade > 0) fade--;
   const ok = hit.ok && !fadeCb && fade < 8;
   if (state === 'play') { if (freeze) { freeze--; return; } L.t++; run.frames++; player(); entities(); if (state === 'play') projectiles(); ptick(); camera(); }
-  else if (state === 'title') { ptick(); if (++titleT % 1800 === 0) Board.load(); if (ok) { Snd.sfx('sel'); Pad.feel('sel'); newRun(); go(() => tell(INTRO, 'roof', 'title', () => go(() => startLevel(0)))); } }
+  else if (state === 'title') { ptick(); if (++titleT % 1800 === 0) Board.load(); if (ok) { Snd.sfx('sel'); Pad.feel('sel'); newRun(); go(dedication); } }
+  else if (state === 'dedicate') { Ofrenda.step(); if (ok && Ofrenda.t > 50) go(() => tell(INTRO, 'roof', 'title', () => go(() => startLevel(0)))); }
   else if (state === 'story') { story.t++; const pg = story.pages[story.i]; if (story.t < pg.t.length * 1.4 && story.t % 4 === 0) Snd.sfx('tick'); if (story.t === 1 && pg.who === 'Don Bandito') { Snd.sfx('laugh'); Pad.feel('laugh'); } if (story.t === 1 && pg.who === 'Rooney') { Snd.sfx('bark'); Pad.feel('bark'); } if (ok && story.t > 8) { if (story.t < pg.t.length * 1.4) story.t = 9999; else if (++story.i >= story.pages.length) { story.i--; const c = story.cb; story.cb = () => { }; Snd.sfx('sel'); c(); } else story.t = 0; } }
   else if (state === 'clear') { clearT++; ptick(); P.an += .1; if (clearT % 14 === 0) petals(P.x + rnd(-50, 50), P.y - rnd(20, 80), 10, 2.4); if (ok && clearT > 70) { const n = lvl + 1; go(() => tell(MID[n], LEVELS[n]().theme, 'title', () => go(() => startLevel(n)))); } }
   else if (state === 'end') { endT++; ptick(); if (endT % 34 === 0) { const x = rnd(20, VW - 20), y = rnd(16, VH * .5), c = [A.petal, ['#6cf0e0', '#fff', '#1fa39c'], ['#ff94b8', '#fff', '#e8408c'], ['#a860c0', '#ffe070']][endT / 34 & 3]; petals(x, y, 34, 2.8, c); Pad.feel('firework'); } if (!Board.on) { if (ok && endT > 150) go(title); } else if (endT === 340 && !run.asked) askName(); else if (ok && endT > 150 && !asking) { if (!run.asked) askName(); else if (endBoard) go(title); } }
@@ -285,13 +287,18 @@ function hud() {
 }
 function strip(th, y, cx = 0) { const S = A.tiles[th][0]; for (let x = -(Math.floor(cx) % 16); x < VW; x += 16) { img(S.top[0], x, y); for (let q = y + 16, k = 0; q < VH; q += 16, k++) img(S.mid[hash(Math.floor((x + cx) / 16), k) > .8 ? 2 : 0], x, q); } }
 const box = (x, y, w, h) => { g.fillStyle = '#1c0f2a'; g.fillRect(x, y, w, h); g.fillStyle = '#f7b52c'; g.fillRect(x + 1, y + 1, w - 2, h - 2); g.fillStyle = '#8e1860'; g.fillRect(x + 3, y + 3, w - 6, h - 6); g.fillStyle = '#28103c'; g.fillRect(x + 4, y + 4, w - 8, h - 8); for (const [a, b] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) img(A.mari[0], a - 8, b - 8); };
+function credit(gy) { // who wrote the music
+  g.fillStyle = '#1c0f2a'; g.fillRect(0, gy + 20, VW, 31); g.fillStyle = '#f7b52c'; g.fillRect(0, gy + 21, VW, 1); g.fillRect(0, gy + 49, VW, 1);
+  const a = 'Original game score by', b = 'Zach TK Zanghi // TK The Architect'; textMix(g, a, VW / 2, gy + 26, '#ffffff', 1, 1); textMix(g, b, VW / 2, gy + 38, '#c8fff4,#6cf0e0', 1, 1);
+}
 function drawTitle() {
-  const cx = tick * 1.2, gy = VH - 46; backdrop('roof', cx, 0); picado(cx, -7, .7); strip('roof', gy, cx); const m = VW / 2, f = c => c[Math.floor(tick / 5) % c.length];
+  const cx = tick * 1.2, gy = VH - 64; backdrop('roof', cx, 0); picado(cx, -7, .7); strip('roof', gy, cx); const m = VW / 2, f = c => c[Math.floor(tick / 5) % c.length];
   for (let k = Math.floor(cx / 230); k * 230 < cx + VW + 60; k++) { glows = []; deco({ k: 'lamp', c: k + 3, x: k * 230 + 90 - cx, y: gy }); g.globalCompositeOperation = 'lighter'; for (const [c, x, y] of glows) img(c, x - 40, y - 40); g.globalCompositeOperation = 'source-over'; }
   spDraw(A.boss.run[Math.floor(tick / 5) % 6], m + 78, gy, 1); img(A.wbig, m + 106, gy - 62 + Math.sin(tick * .1) * 3); spDraw(f(A.rooney.run), m - 2, gy, 1); spDraw(f(A.nolan.run), m - 56, gy, 1); for (let i = 0; i < 3; i++) img(A.waffle[(tick >> 3) + i & 3], m + 28 + i * 9, gy - 26 - Math.abs(Math.sin(tick * .06 + i)) * 18);
-  if (Board.on && Board.rows.length && titleT % 960 > 540) { drawBoard(VH > 240 ? 24 : 5); if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO START' : touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 16, '#ffffff', 1, 1); return; }
-  const y = Math.max(24, VH * .1) + Math.sin(tick * .03) * 2; text(g, 'NOLAN', m, y, '#fffbd0,#ffe070,#ffb428,#ff7a30,#e8408c', 5, 1); text(g, 'AND THE NIGHT OF A', m, y + 43, '#ffffff', 1, 1); text(g, 'THOUSAND WAFFLES', m, y + 55, '#fff0a0,#f7b52c,#e07818', 2, 1);
-  if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO START' : touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 16, '#ffffff', 1, 1); if (Pad.used && !Snd.live) text(g, 'CLICK THE SCREEN ONCE FOR SOUND', m, VH - 12, '#6cf0e0', 1, 1); else if (best) text(g, 'BEST ' + best, m, VH - 12, '#ffffff', 1, 1);
+  if (Board.on && Board.rows.length && titleT % 960 > 540) { drawBoard(VH > 240 ? 24 : 5); if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO START' : touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 9, '#ffffff', 1, 1); credit(gy); return; }
+  credit(gy);
+  const y = Math.max(VH > 240 ? 24 : 15, VH * .07) + Math.sin(tick * .03) * 2; text(g, 'NOLAN', m, y, '#fffbd0,#ffe070,#ffb428,#ff7a30,#e8408c', 5, 1); text(g, 'AND THE NIGHT OF A', m, y + 43, '#ffffff', 1, 1); text(g, 'THOUSAND WAFFLES', m, y + 55, '#fff0a0,#f7b52c,#e07818', 2, 1);
+  if (tick % 60 < 42) text(g, Pad.used ? 'PRESS A TO START' : touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', m, gy + 9, '#ffffff', 1, 1); if (Pad.used && !Snd.live) text(g, 'CLICK THE SCREEN ONCE FOR SOUND', m, VH - 10, '#6cf0e0', 1, 1); else if (best) text(g, 'BEST ' + best, m, VH - 10, '#ffffff', 1, 1);
 }
 function drawStory() {
   const pg = story.pages[story.i], n = Math.floor((VW - 32) / 6), lines = wrap(pg.t, n), bh = Math.max(52, 26 + lines.length * 11 + (pg.who ? 6 : 0)), by = VH - bh - 10, gy = by - 14, m = VW / 2, f = tick >> 3; backdrop(story.theme, tick * .15, 0); if (story.theme === 'roof' || story.theme === 'city') picado(tick * .1, 8, 1); strip(story.theme, gy);
@@ -317,7 +324,7 @@ function drawEnd() {
 }
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
-  if (state === 'title') drawTitle(); else if (state === 'story') drawStory(); else if (state === 'end') drawEnd(); else if (L) { drawWorld(); if (state === 'play') hud(); else drawClear(); }
+  if (state === 'title') drawTitle(); else if (state === 'dedicate') Ofrenda.draw(); else if (state === 'story') drawStory(); else if (state === 'end') drawEnd(); else if (L) { drawWorld(); if (state === 'play') hud(); else drawClear(); }
   if (paused) { g.fillStyle = 'rgba(16,6,32,.65)'; g.fillRect(0, 0, VW, VH); text(g, 'PAUSED', VW / 2, VH / 2 - 16, '#ffe070', 3, 1); text(g, Pad.used ? 'PRESS A TO RESUME' : touch ? 'TAP TO RESUME' : 'PRESS P OR ENTER', VW / 2, VH / 2 + 16, '#fff', 1, 1); }
   if (fade > 0) { const k = clamp(fade / 20, 0, 1), R = Math.hypot(VW, VH) / 2 * (1 - k); g.fillStyle = '#10061c'; g.beginPath(); g.rect(0, 0, VW, VH); g.arc(VW / 2, VH / 2, Math.max(0, R), 0, 6.2832, true); g.fill('evenodd'); }
 }

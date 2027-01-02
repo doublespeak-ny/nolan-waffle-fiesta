@@ -48,6 +48,8 @@ const hash = (a, b = 0) => { let h = (a * 374761393 + b * 668265263) | 0; h = Ma
 const FONT = ('0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649552250 0005030000 001C224100 0041221C00 082A1C2A08 08083E0808 0050300000 0808080808 0060600000 2010080402 ' +
   '3E5149453E 00427F4000 4261514946 2141454B31 1814127F10 2745454539 3C4A494930 0171090503 3649494936 064949291E 0036360000 0056360000 0814224100 1414141414 0041221408 0201510906 324979413E ' +
   '7E1111117E 7F49494936 3E41414122 7F4141221C 7F49494941 7F09090901 3E4149497A 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F020C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 4649494931 01017F0101 3F4040403F 1F2040201F 3F4038403F 6314081463 0708700807 6151494543').split(' ');
+const LOWER = '2054545478 7F48444438 3844444420 384444487F 3854545418 087E090102 0C5252523E 7F08040478 00447D4000 2040443D00 7F10284400 00417F4000 7C04180478 7C08040478 3844444438 7C14141408 081414187C 7C08040408 4854545420 043F444020 3C4040207C 1C2040201C 3C4030403C 4428102844 0C5050503C 4464544C44'.split(' ');
+const TAIL = { g: [0x38, 0x144, 0x144, 0x144, 0xfc], j: [0, 0x100, 0x100, 0xfd, 0], p: [0x1fc, 0x44, 0x44, 0x44, 0x38], q: [0x38, 0x44, 0x44, 0x44, 0x1fc], y: [0x3c, 0x140, 0x140, 0x140, 0xfc] }; // letters that hang below the line
 const ACC = { 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ñ': 'N' };
 const txtCache = new Map();
 function textCanvas(s, col, sc, shadow) {
@@ -57,8 +59,8 @@ function textCanvas(s, col, sc, shadow) {
   const grad = col.includes(',') ? col.split(',') : null;
   const pass = (ox, oy, fill) => {
     [...s].forEach((ch, n) => {
-      const a = ACC[ch], inv = ch === '¡', k = inv ? '!' : (a || ch), f = FONT[k.charCodeAt(0) - 32]; if (!f) return;
-      for (let i = 0; i < 5; i++) { const b = parseInt(f.substr(i * 2, 2), 16); for (let j = 0; j < 7; j++) if (b >> (inv ? 6 - j : j) & 1) { g.fillStyle = fill || (grad ? grad[Math.min(grad.length - 1, Math.floor(j / 7 * grad.length))] : col); g.fillRect((n * 6 + i) * sc + ox, (j + 2) * sc + oy, sc, sc); } }
+      const a = ACC[ch], inv = ch === '¡', k = inv ? '!' : (a || ch), f = k >= 'a' && k <= 'z' ? LOWER[k.charCodeAt(0) - 97] : FONT[k.charCodeAt(0) - 32]; if (!f) return;
+      for (let i = 0; i < 5; i++) { const tl = TAIL[k], b = tl ? tl[i] : parseInt(f.substr(i * 2, 2), 16); for (let j = 0; j < (tl ? 9 : 7); j++) if (b >> (inv ? 6 - j : j) & 1) { g.fillStyle = fill || (grad ? grad[Math.min(grad.length - 1, Math.floor(j / 7 * grad.length))] : col); g.fillRect((n * 6 + i) * sc + ox, (j + 2) * sc + oy, sc, sc); } }
       if (a) { g.fillStyle = fill || (grad ? grad[0] : col); if (ch === 'Ñ') g.fillRect((n * 6 + 1) * sc + ox, oy, 3 * sc, sc); else { g.fillRect((n * 6 + 2) * sc + ox, sc * .5 + oy, sc, sc); g.fillRect((n * 6 + 3) * sc + ox, oy, sc, sc); } }
     });
   };
@@ -66,7 +68,10 @@ function textCanvas(s, col, sc, shadow) {
   pass(0, 0, null); txtCache.set(key, c); return c;
 }
 function text(g, s, x, y, col = '#fff', sc = 1, al = 0, shadow = '#1c0f2a') {
-  s = String(s).toUpperCase(); const w = s.length * 6 * sc - sc;
+  return textMix(g, String(s).toUpperCase(), x, y, col, sc, al, shadow);
+}
+function textMix(g, s, x, y, col = '#fff', sc = 1, al = 0, shadow = '#1c0f2a') { // keeps upper and lower case
+  const w = s.length * 6 * sc - sc;
   g.drawImage(textCanvas(s, col, sc, shadow), Math.round(x - (al === 1 ? w / 2 : al === 2 ? w : 0)), Math.round(y - 2 * sc)); return w;
 }
 function wrap(s, n) { const o = []; let l = ''; for (const w of s.split(' ')) { if ((l + ' ' + w).trim().length > n) { o.push(l); l = w; } else l = (l + ' ' + w).trim(); } o.push(l); return o; }
